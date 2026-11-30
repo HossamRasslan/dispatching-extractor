@@ -1,0 +1,22 @@
+{
+  "name": "london-cab-dispatching-vercel",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Vercel serverless dashboard and Playwright Chromium extractor for London Cab Egypt driver availability.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vercel dev",
+    "start": "vercel dev",
+    "check": "node --check \"api/[...route].js\" && node --check lib/auth.js && node --check lib/db.js && node --check lib/scraper.js && node --check app.js"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "@sparticuz/chromium": "^158.0.0",
+    "playwright-core": "^1.64.1"
+  },
+  "devDependencies": {
+    "vercel": "^50.0.0"
+  }
+}
