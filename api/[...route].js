@@ -30,6 +30,7 @@ async function sendResetEmail(email,token){
 }
 module.exports=async function handler(req,res){
   const route=routeOf(req);
+  let stage='initialization';
   try{
     await ensureInitialAdmin();
     if(req.method==='GET' && route==='session'){
@@ -53,14 +54,22 @@ module.exports=async function handler(req,res){
       clearAuthCookie(res);return json(res,200,{ok:true});
     }
     if(req.method==='POST' && route==='password-reset-request'){
+      stage='password_reset_request_body';
       const body=await readBody(req);
-      if(validEmail(body.email)){
+      const emailIsValid=validEmail(body.email);
+      console.info('password_reset_request_received',{email_valid:emailIsValid});
+      if(emailIsValid){
+        stage='password_reset_user_lookup';
         const user=await findUserByEmail(body.email.trim().toLowerCase());
+        console.info('password_reset_user_lookup_complete',{user_found:Boolean(user),user_active:Boolean(user?.is_active)});
         if(user && user.is_active){
+          stage='password_reset_token_save';
           const token=crypto.randomBytes(32).toString('base64url');
           const tokenHash=crypto.createHash('sha256').update(token).digest('hex');
           await saveResetToken(user.id,tokenHash,new Date(Date.now()+30*60*1000).toISOString());
+          stage='password_reset_email_send';
           await sendResetEmail(user.email,token);
+          console.info('password_reset_email_sent');
         }
       }
       return json(res,200,{ok:true,message:'If the account exists, a password reset link has been sent.'});
@@ -131,7 +140,7 @@ module.exports=async function handler(req,res){
     return json(res,404,{error:'API route not found.'});
   }catch(error){
     if(error && error.code==='23505')return json(res,409,{error:'A user with this email already exists.'});
-    console.error('Dispatching API error:',error?.message||error);
+    console.error('Dispatching API error:',{stage,name:error?.name,code:error?.code});
     return json(res,500,{error:error?.message||'Unexpected server error.'});
   }
 };
