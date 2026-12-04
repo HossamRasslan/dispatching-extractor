@@ -52,7 +52,7 @@ module.exports=async function handler(req,res){
     if(req.method==='POST' && route==='logout'){
       clearAuthCookie(res);return json(res,200,{ok:true});
     }
-    if(req.method==='POST' && route==='password-reset/request'){
+    if(req.method==='POST' && route==='password-reset-request'){
       const body=await readBody(req);
       if(validEmail(body.email)){
         const user=await findUserByEmail(body.email.trim().toLowerCase());
@@ -65,7 +65,7 @@ module.exports=async function handler(req,res){
       }
       return json(res,200,{ok:true,message:'If the account exists, a password reset link has been sent.'});
     }
-    if(req.method==='POST' && route==='password-reset/complete'){
+    if(req.method==='POST' && route==='password-reset-complete'){
       const body=await readBody(req);
       if(typeof body.token!=='string' || !passwordOkay(body.password))return json(res,400,{error:'Use a password with at least 12 characters.'});
       const hash=crypto.createHash('sha256').update(body.token).digest('hex');
