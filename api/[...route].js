@@ -3,7 +3,10 @@ const { extractDrivers } = require('../lib/scraper');
 const { setAuthCookie, clearAuthCookie, isAuthenticated, checkOrigin } = require('../lib/auth');
 
 const HEADERS = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
-const FIELDS = ['Driver Name', 'Phone Number', 'Car Details', 'Has Ramp', 'Shift Start', 'Shift End', 'Day Off', 'Branch'];
+const FIELDS = [
+  'Driver Name', 'Phone Number', 'Car Details', 'Has Ramp', 'Ramp Details',
+  'Airport Permit', 'Car Airport Permit', 'Shift Start', 'Shift End', 'Day Off', 'Branch'
+];
 
 function json(res, status, body) { res.writeHead(status, HEADERS); res.end(JSON.stringify(body)); }
 function getRoute(req) { return (req.url || '/').split('?')[0].replace(/^\/api\/?/, '').replace(/\/$/, ''); }
@@ -44,8 +47,13 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && route === 'export.csv') {
       const state = await readState();
       const cell = value => `"${String(value ?? '').replace(/"/g, '""')}"`;
-      const csv = [FIELDS, ...state.drivers.map(driver => FIELDS.map(field => driver[field] ?? ''))].map(row => row.map(cell).join(',')).join('\r\n');
-      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="available-drivers.csv"', 'Cache-Control': 'no-store' });
+      const csv = [FIELDS, ...state.drivers.map(driver => FIELDS.map(field => driver[field] ?? ''))]
+        .map(row => row.map(cell).join(',')).join('\r\n');
+      res.writeHead(200, {
+        'Content-Type': 'text/csv; charset=utf-8',
+        'Content-Disposition': 'attachment; filename="available-drivers.csv"',
+        'Cache-Control': 'no-store'
+      });
       return res.end('\uFEFF' + csv);
     }
 
