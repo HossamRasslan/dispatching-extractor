@@ -97,7 +97,7 @@ module.exports=async function handler(req,res){
     if(req.method==='POST' && route==='extract'){
       if(!['super_admin','admin','dispatcher'].includes(currentUser.role))return json(res,403,{error:'Your role cannot run extraction.'});
       const body=await readBody(req);
-      if(typeof body.username!=='string' || !/^[^\\s]{2,100}$/.test(body.username.trim()) ||
+      if(typeof body.username!=='string' || !/^[^\s]{2,100}$/.test(body.username.trim()) ||
          typeof body.password!=='string' || body.password.length<1 || body.password.length>200) {
         return json(res,400,{error:'Enter your Dispatching username and password.'});
       }
