@@ -14,13 +14,19 @@ function validEmail(email){return typeof email==='string' && /^[^\s@]+@[^\s@]+\.
 function passwordOkay(password){return typeof password==='string' && password.length>=12 && password.length<=200;}
 function admin(session){return session && ['super_admin','admin'].includes(session.role);}
 async function sendResetEmail(email,token){
-  const key=process.env.RESEND_API_KEY, from=process.env.EMAIL_FROM, base=(process.env.APP_BASE_URL||'').replace(/\/$/,'');
-  if(!key || !from || !base) throw new Error('Password reset email is not configured. Set RESEND_API_KEY, EMAIL_FROM and APP_BASE_URL in Vercel.');
+  const user=process.env.GMAIL_USER, appPassword=(process.env.GMAIL_APP_PASSWORD||'').replace(/\s+/g,'');
+  const base=(process.env.APP_BASE_URL||'').replace(/\/$/,'');
+  if(!user || !appPassword || !base) throw new Error('Password reset email is not configured. Set GMAIL_USER, GMAIL_APP_PASSWORD and APP_BASE_URL in Vercel.');
+  const nodemailer=require('nodemailer');
+  const transporter=nodemailer.createTransport({host:'smtp.gmail.com',port:465,secure:true,auth:{user,pass:appPassword}});
   const link=base+'/reset-password?token='+encodeURIComponent(token);
-  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
-    body:JSON.stringify({from,to:[email],subject:'Reset your London Cab dashboard password',
-      html:'<div style="font-family:Arial,sans-serif;line-height:1.6"><h2>Password reset</h2><p>A password reset was requested for your London Cab Driver Availability account.</p><p><a href="'+link+'">Reset password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p></div>'})});
-  if(!response.ok){const detail=await response.text();throw new Error('Email provider rejected the reset email: '+detail.slice(0,300));}
+  await transporter.sendMail({
+    from:'London Cab Drivers App <'+user+'>',
+    to:email,
+    subject:'Reset your London Cab dashboard password',
+    html:'<div style="font-family:Arial,sans-serif;line-height:1.6"><h2>Password reset</h2><p>A password reset was requested for your London Cab Driver Availability account.</p><p><a href="'+link+'">Reset password</a></p><p>This link expires in 30 minutes and can only be used once. If you did not request this, ignore this email.</p></div>'
+  });
+  transporter.close();
 }
 module.exports=async function handler(req,res){
   const route=routeOf(req);
