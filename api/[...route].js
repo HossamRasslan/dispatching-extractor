@@ -90,9 +90,13 @@ module.exports=async function handler(req,res){
       if(req.method==='GET')return json(res,200,{users:await listUsers()});
       if(req.method==='POST'){
         const body=await readBody(req),email=String(body.email||'').trim().toLowerCase();
-        if(!validEmail(email)||!passwordOkay(body.password)||!ROLES.includes(body.role))return json(res,400,{error:'Enter a valid email, a password of at least 12 characters, and a supported role.'});
-        const created=await createUser(email,body.password,body.role);
-        return json(res,201,{user:created});
+        if(!validEmail(email)||!ROLES.includes(body.role))return json(res,400,{error:'Enter a valid email and a supported role.'});
+        const generatedPassword=crypto.randomBytes(48).toString('base64url');
+        const created=await createUser(email,generatedPassword,body.role);
+        const token=crypto.randomBytes(32).toString('base64url'),tokenHash=crypto.createHash('sha256').update(token).digest('hex');
+        await saveResetToken(created.id,tokenHash,new Date(Date.now()+30*60*1000).toISOString());
+        await sendResetEmail(created.email,token);
+        return json(res,201,{user:created,message:'User created and password setup link sent by email.'});
       }
     }
     if(route.startsWith('admin/users/') && req.method==='PATCH'){
