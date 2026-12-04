@@ -96,7 +96,12 @@ module.exports=async function handler(req,res){
     }
     if(req.method==='POST' && route==='extract'){
       if(!['super_admin','admin','dispatcher'].includes(currentUser.role))return json(res,403,{error:'Your role cannot run extraction.'});
-      const result=await extractDrivers();
+      const body=await readBody(req);
+      if(typeof body.email!=='string' || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(body.email.trim()) ||
+         typeof body.password!=='string' || body.password.length<1 || body.password.length>200) {
+        return json(res,400,{error:'Enter a valid Dispatching email and password.'});
+      }
+      const result=await extractDrivers({email:body.email.trim(),password:body.password});
       const saved={drivers:result.drivers,extractedAt:new Date().toISOString(),sourceUrl:process.env.DISPATCH_URL||'https://dispatching.londoncabegypt.com/AGM/191/UsersAvailability',warnings:result.warnings};
       await saveState(saved);return json(res,200,{...saved,count:saved.drivers.length});
     }
