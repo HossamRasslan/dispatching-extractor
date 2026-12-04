@@ -5,7 +5,7 @@ const { setAuthCookie, clearAuthCookie, isAuthenticated, checkOrigin } = require
 const HEADERS = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
 const FIELDS = [
   'Driver Name', 'Phone Number', 'Car Details', 'Has Ramp', 'Ramp Details',
-  'Airport Permit', 'Car Airport Permit', 'Shift Start', 'Shift End', 'Day Off', 'Branch'
+  'Airport Permit', 'Car Airport Permit', 'Shift Start', 'Shift End', 'Branch'
 ];
 
 function json(res, status, body) { res.writeHead(status, HEADERS); res.end(JSON.stringify(body)); }
