@@ -91,6 +91,7 @@ module.exports=async function handler(req,res){
       if(req.method==='POST'){
         const body=await readBody(req),email=String(body.email||'').trim().toLowerCase();
         if(!validEmail(email)||!ROLES.includes(body.role))return json(res,400,{error:'Enter a valid email and a supported role.'});
+        if(body.role==='admin' && currentUser.role!=='super_admin')return json(res,403,{error:'Only the Super Admin can create Admin accounts.'});
         const generatedPassword=crypto.randomBytes(48).toString('base64url');
         const created=await createUser(email,generatedPassword,body.role);
         const token=crypto.randomBytes(32).toString('base64url'),tokenHash=crypto.createHash('sha256').update(token).digest('hex');
@@ -104,6 +105,10 @@ module.exports=async function handler(req,res){
       const id=route.split('/')[2],body=await readBody(req);
       if(body.role!==undefined && !ROLES.includes(body.role))return json(res,400,{error:'Invalid role.'});
       if(body.is_active!==undefined && typeof body.is_active!=='boolean')return json(res,400,{error:'Invalid account status.'});
+      const target=await getUserById(id);
+      if(!target)return json(res,404,{error:'User not found.'});
+      if(target.role==='super_admin' && currentUser.role!=='super_admin')return json(res,403,{error:'Only the Super Admin can manage the Super Admin account.'});
+      if(body.role==='admin' && currentUser.role!=='super_admin')return json(res,403,{error:'Only the Super Admin can assign the Admin role.'});
       if(id===currentUser.id && body.is_active===false)return json(res,400,{error:'You cannot disable your own account.'});
       const updated=await updateUser(id,body.role??null,body.is_active??null);
       return updated?json(res,200,{user:updated}):json(res,404,{error:'User not found.'});
