@@ -7,7 +7,19 @@ function showApp() { $('loginView').classList.add('hidden'); $('appView').classL
 function render() {
   const q=$('search').value.toLowerCase(), branch=$('branchFilter').value, ramp=$('rampFilter').value;
   const rows=allDrivers.filter(d => (!branch || d.Branch===branch) && (!ramp || d['Has Ramp']===ramp) && (!q || Object.values(d).join(' ').toLowerCase().includes(q)));
-  $('driverRows').innerHTML=rows.map(d=>`<tr><td><strong>${escapeHtml(d['Driver Name']) || '<span class="muted">—</span>'}</strong></td><td>${escapeHtml(d['Phone Number']) || '—'}</td><td>${escapeHtml(d['Car Details']) || '—'}</td><td>${d['Has Ramp'] ? `<span class="pill">${escapeHtml(d['Has Ramp'])}</span>` : '<span class="muted">Unknown</span>'}</td><td>${escapeHtml(d['Shift Start']) || '—'}</td><td>${escapeHtml(d['Shift End']) || '—'}</td><td>${escapeHtml(d['Day Off']) || '—'}</td><td>${escapeHtml(d.Branch) || '—'}</td></tr>`).join('');
+  $('driverRows').innerHTML=rows.map(d=>`<tr>
+    <td><strong>${escapeHtml(d['Driver Name']) || '—'}</strong></td>
+    <td>${escapeHtml(d['Phone Number']) || '—'}</td>
+    <td>${escapeHtml(d['Car Details']) || '—'}</td>
+    <td>${escapeHtml(d['Has Ramp']) || 'Unknown'}</td>
+    <td>${escapeHtml(d['Ramp Details']) || '—'}</td>
+    <td>${escapeHtml(d['Airport Permit']) || '—'}</td>
+    <td>${escapeHtml(d['Car Airport Permit']) || '—'}</td>
+    <td>${escapeHtml(d['Shift Start']) || '—'}</td>
+    <td>${escapeHtml(d['Shift End']) || '—'}</td>
+    <td>${escapeHtml(d['Day Off']) || '—'}</td>
+    <td>${escapeHtml(d.Branch) || '—'}</td>
+  </tr>`).join('');
   $('empty').classList.toggle('hidden', rows.length>0);
 }
 function update(data) {
