@@ -40,15 +40,15 @@ async function loadUsers() {
 $('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('loginError').textContent='Signing in…';try{const result=await api('/api/login',{method:'POST',body:JSON.stringify({email:$('email').value,password:$('password').value})});currentUser=result.user;$('password').value='';showApp();await load();}catch(err){$('loginError').textContent=err.message;}});
 $('forgotPasswordBtn').addEventListener('click',async()=>{const email=$('email').value.trim();if(!email){$('loginError').textContent='Enter your work email first.';return;}try{const result=await api('/api/password-reset-request',{method:'POST',body:JSON.stringify({email})});$('loginError').textContent=result.message;}catch(err){$('loginError').textContent=err.message;}});
 $('resetForm').addEventListener('submit',async e=>{e.preventDefault();$('resetMessage').textContent='Saving…';try{await api('/api/password-reset-complete',{method:'POST',body:JSON.stringify({token:resetToken,password:$('newPassword').value})});$('resetMessage').textContent='Password updated. You can now sign in.';$('resetForm').classList.add('hidden');}catch(err){$('resetMessage').textContent=err.message;}});
-$('extractBtn').addEventListener('click',()=>{ $('portalLoginPanel').classList.remove('hidden'); $('portalLoginError').textContent=''; $('portalEmail').value=''; $('portalPassword').value=''; $('portalEmail').focus(); });
+$('extractBtn').addEventListener('click',()=>{ $('portalLoginPanel').classList.remove('hidden'); $('portalLoginError').textContent=''; $('portalUsername').value=''; $('portalPassword').value=''; $('portalUsername').focus(); });
 $('cancelExtractBtn').addEventListener('click',()=>{ $('portalLoginPanel').classList.add('hidden'); $('portalPassword').value=''; });
 $('portalLoginForm').addEventListener('submit',async e=>{
   e.preventDefault();
-  const btn=$('startExtractBtn'), email=$('portalEmail').value.trim(), password=$('portalPassword').value;
+  const btn=$('startExtractBtn'), username=$('portalUsername').value.trim(), password=$('portalPassword').value;
   btn.disabled=true; btn.textContent='Extracting…'; $('portalLoginError').textContent='Connecting to Dispatching and extracting drivers…';
   $('status').textContent='Extraction in progress…';
   try {
-    const data=await api('/api/extract',{method:'POST',body:JSON.stringify({email,password})});
+    const data=await api('/api/extract',{method:'POST',body:JSON.stringify({username,password})});
     update(data); $('status').textContent=`Extraction complete · ${data.count} driver record(s) saved.`;
     $('portalLoginPanel').classList.add('hidden'); $('portalLoginError').textContent='';
   } catch(err) {
