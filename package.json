@@ -14,7 +14,8 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.2.2",
     "@sparticuz/chromium": "^158.0.0",
-    "playwright-core": "^1.64.1"
+    "playwright-core": "^1.64.1",
+    "nodemailer": "^7.0.10"
   },
   "devDependencies": {
     "vercel": "^50.0.0"
