@@ -5,8 +5,8 @@ function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c =>
 function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); }
 function showApp() { $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
 function render() {
-  const q=$('search').value.toLowerCase(), branch=$('branchFilter').value, ramp=$('rampFilter').value;
-  const rows=allDrivers.filter(d => (!branch || d.Branch===branch) && (!ramp || d['Has Ramp']===ramp) && (!q || Object.values(d).join(' ').toLowerCase().includes(q)));
+  const q=$('search').value.toLowerCase(), branches=[...$('branchFilter').selectedOptions].map(o=>o.value), ramp=$('rampFilter').value;
+  const rows=allDrivers.filter(d => (!branches.length || branches.includes(d.Branch)) && (!ramp || d['Has Ramp']===ramp) && (!q || Object.values(d).join(' ').toLowerCase().includes(q)));
   $('driverRows').innerHTML=rows.map(d=>`<tr>
     <td><strong>${escapeHtml(d['Driver Name']) || '—'}</strong></td>
     <td>${escapeHtml(d['Phone Number']) || '—'}</td>
@@ -17,7 +17,6 @@ function render() {
     <td>${escapeHtml(d['Car Airport Permit']) || '—'}</td>
     <td>${escapeHtml(d['Shift Start']) || '—'}</td>
     <td>${escapeHtml(d['Shift End']) || '—'}</td>
-    <td>${escapeHtml(d['Day Off']) || '—'}</td>
     <td>${escapeHtml(d.Branch) || '—'}</td>
   </tr>`).join('');
   $('empty').classList.toggle('hidden', rows.length>0);
@@ -25,8 +24,9 @@ function render() {
 function update(data) {
   allDrivers=data.drivers||[]; $('driverCount').textContent=allDrivers.length; $('rampCount').textContent=allDrivers.filter(d=>d['Has Ramp']==='Yes').length;
   $('lastExtract').textContent=data.extractedAt ? new Date(data.extractedAt).toLocaleString() : 'Never';
-  const branches=[...new Set(allDrivers.map(d=>d.Branch).filter(Boolean))].sort(); const selected=$('branchFilter').value;
-  $('branchFilter').innerHTML='<option value="">All branches</option>'+branches.map(b=>`<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join(''); if(branches.includes(selected)) $('branchFilter').value=selected;
+  const branches=[...new Set(allDrivers.map(d=>d.Branch).filter(Boolean))].sort(); const selected=[...$('branchFilter').selectedOptions].map(o=>o.value);
+  $('branchFilter').innerHTML=branches.map(b=>`<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+  for (const option of $('branchFilter').options) option.selected=selected.includes(option.value);
   const warnings=data.warnings||[]; $('warnings').textContent=warnings.join(' '); $('warnings').classList.toggle('hidden',!warnings.length); render();
 }
 async function load() { const data=await api('/api/drivers'); update(data); }
