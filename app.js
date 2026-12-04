@@ -1,6 +1,7 @@
 const $ = id => document.getElementById(id);
 let allDrivers = [];
 let selectedBranches = null; // null means All branches
+let selectedBranches = null; // null means All branches
 async function api(url, options={}) { const response = await fetch(url, { credentials:'same-origin', headers:{'Content-Type':'application/json', ...(options.headers||{})}, ...options }); const data = await response.json().catch(()=>({})); if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`); return data; }
 function escapeHtml(value) { return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); }
@@ -21,6 +22,13 @@ function render() {
     <td>${escapeHtml(d.Branch) || '—'}</td>
   </tr>`).join('');
   $('empty').classList.toggle('hidden', rows.length>0);
+}
+function renderBranchFilters(branches) {
+  const allChecked = !selectedBranches;
+  $('branchFilter').innerHTML = `
+    <label class="branch-option all-branches"><input type="checkbox" data-branch-all ${allChecked?'checked':''}> <strong>All branches</strong></label>
+    ${branches.map(branch=>`<label class="branch-option"><input type="checkbox" data-branch="${escapeHtml(branch)}" ${allChecked || selectedBranches.includes(branch)?'checked':''}> ${escapeHtml(branch)}</label>`).join('')}
+  `;
 }
 function renderBranchFilters(branches) {
   const allChecked = !selectedBranches;
