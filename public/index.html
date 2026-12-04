@@ -18,6 +18,16 @@
   </main>
   <main id="appView" class="shell hidden">
     <header class="top"><div class="brand"><div class="mark">LC</div><div><div class="eyebrow">London Cab Egypt · Operations</div><h1>Driver Availability</h1></div></div><div class="actions"><button id="adminBtn" class="secondary hidden">Admin dashboard</button><button id="extractBtn" class="primary">↻ Extract Available Drivers</button><button id="exportBtn" class="secondary">Export CSV</button><button id="logoutBtn" class="secondary">Sign out</button></div></header>
+    <section id="portalLoginPanel" class="panel hidden">
+      <div class="toolbar"><h2>Dispatching portal sign-in</h2><button id="cancelExtractBtn" class="secondary" type="button">Cancel</button></div>
+      <p class="status">Enter your Dispatching account details. They are used only for this extraction and are not saved by the app.</p>
+      <form id="portalLoginForm" class="filters">
+        <input id="portalEmail" type="email" placeholder="Dispatching email" autocomplete="off" required>
+        <input id="portalPassword" type="password" placeholder="Dispatching password" autocomplete="new-password" required>
+        <button id="startExtractBtn" class="primary" type="submit">Start Extraction</button>
+      </form>
+      <div id="portalLoginError" class="status"></div>
+    </section>
     <section id="adminPanel" class="panel hidden"><div class="toolbar"><h2>Admin dashboard · User management</h2><button id="closeAdminBtn" class="secondary">Close</button></div><form id="createUserForm" class="filters" style="margin-bottom:16px"><input id="newUserEmail" type="email" placeholder="User work email" required><select id="newUserRole"><option value="dispatcher">Dispatcher</option><option value="viewer">Viewer</option><option value="admin">Admin</option></select><button class="primary" type="submit">Add user</button></form><div id="adminMessage" class="status"></div><div class="table-wrap"><table><thead><tr><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody id="userRows"></tbody></table></div></section>
     <section class="stats"><div class="panel"><div class="stat-label">Drivers extracted</div><div id="driverCount" class="stat-value">—</div></div><div class="panel"><div class="stat-label">With ramp</div><div id="rampCount" class="stat-value">—</div></div><div class="panel"><div class="stat-label">Last extraction</div><div id="lastExtract" class="stat-value" style="font-size:17px">Never</div></div></section>
     <section class="panel"><div class="toolbar"><h2>Available drivers</h2><div class="filters"><input id="search" placeholder="Search name, phone, car…"><div id="branchFilter" class="branch-filter" aria-label="Branch filters"></div><select id="rampFilter"><option value="">Ramp: all</option><option>Yes</option><option>No</option></select></div></div>
