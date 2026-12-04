@@ -20,9 +20,9 @@
     <header class="top"><div class="brand"><div class="mark">LC</div><div><div class="eyebrow">London Cab Egypt · Operations</div><h1>Driver Availability</h1></div></div><div class="actions"><button id="adminBtn" class="secondary hidden">Admin dashboard</button><button id="extractBtn" class="primary">↻ Extract Available Drivers</button><button id="exportBtn" class="secondary">Export CSV</button><button id="logoutBtn" class="secondary">Sign out</button></div></header>
     <section id="portalLoginPanel" class="panel hidden">
       <div class="toolbar"><h2>Dispatching portal sign-in</h2><button id="cancelExtractBtn" class="secondary" type="button">Cancel</button></div>
-      <p class="status">Enter your Dispatching account details. They are used only for this extraction and are not saved by the app.</p>
+      <p class="status">Enter your Dispatching username and password. They are used only for this extraction and are not saved by the app.</p>
       <form id="portalLoginForm" class="filters">
-        <input id="portalEmail" type="email" placeholder="Dispatching email" autocomplete="off" required>
+        <input id="portalUsername" type="text" placeholder="Dispatching username" autocomplete="off" required>
         <input id="portalPassword" type="password" placeholder="Dispatching password" autocomplete="new-password" required>
         <button id="startExtractBtn" class="primary" type="submit">Start Extraction</button>
       </form>
