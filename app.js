@@ -189,6 +189,8 @@ let tripHeaders = [];
 let visibleTripHeaders = [];
 let tripDiagnostics = null;
 let tripsLoadedAt = null;
+let tripEditorOriginal = null;
+let tripEditorLoading = false;
 const fieldMatch = (record, pattern) => {
   const key = Object.keys(record || {}).find(name => pattern.test(name));
   return key ? String(record[key] || '') : '';
@@ -212,6 +214,7 @@ function renderTrips() {
     }
     return true;
   });
+  $('visibleTripCount').textContent=String(rows.length);
   $('tripHead').innerHTML='<tr>'+visibleTripHeaders.map(h=>'<th>'+escapeHtml(h.replace(/^Column (\d+)$/,'Additional field $1'))+'</th>').join('')+'<th>Details</th></tr>';
   $('tripRows').innerHTML=rows.map(trip=>{
     const originalIndex=allTrips.indexOf(trip);
@@ -246,27 +249,139 @@ function populateTripFilters() {
   renderTripCheckboxFilter('province',provinces);
   renderTripCheckboxFilter('status',statuses);
 }
-function openTripDetails(index) {
-  const trip=allTrips[index]; if(!trip) return;
-  $('tripDetailsTitle').textContent='Trip '+(fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i)||'details');
-  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl' && String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
-  const driverSelect=$('allDriversSelect');
-  if(driverSelect){
-    const drivers=[...new Map(allDrivers.filter(d=>d['Driver Name']).map(d=>[String(d['Driver Name']).trim(),d])).values()];
-    driverSelect.innerHTML='<option value="">Select a driver</option>'+drivers.map(d=>'<option>'+escapeHtml(d['Driver Name'])+'</option>').join('');
-  }
-  const carSelect=$('carsListSelect');
-  if(carSelect){
-    const cars=[...new Set(allDrivers.map(d=>String(d['Car Details']||'').trim()).filter(Boolean))].sort();
-    carSelect.innerHTML='<option value="">Select a car</option>'+cars.map(car=>'<option>'+escapeHtml(car)+'</option>').join('');
-  }
-  const statusSelect=$('ticketStatusSelect');
-  if(statusSelect){
-    const statuses=[...new Set(allTrips.map(t=>fieldMatch(t,/status|الحالة/i)).filter(Boolean))].sort();
-    statusSelect.innerHTML='<option value="">Select a status</option>'+statuses.map(status=>'<option>'+escapeHtml(status)+'</option>').join('');
-  }
-  $('tripDetailsModal').dataset.tripIndex=String(index); $('tripInspectStatus').textContent=''; $('tripInspectOutput').classList.add('hidden'); $('tripDetailsModal').classList.remove('hidden');
+function normalizeText(value) {
+  return String(value || '').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
 }
+function getPickupDate(trip) {
+  const raw=fieldMatch(trip,/pick.?up.*date|pickup.*time|موعد.*استلام|تاريخ.*الاستلام/i);
+  const parsed=Date.parse(raw);
+  return Number.isFinite(parsed)?new Date(parsed):null;
+}
+function driverShiftCovers(driver,pickup) {
+  if(!pickup)return false;
+  const start=String(driver['Shift Start']||'').match(/(\d{1,2}):(\d{2})/);
+  const end=String(driver['Shift End']||'').match(/(\d{1,2}):(\d{2})/);
+  if(!start||!end)return false;
+  const toMinutes=m=>Number(m[1])*60+Number(m[2]);
+  const from=toMinutes(start),to=toMinutes(end),at=pickup.getHours()*60+pickup.getMinutes();
+  const covered=from<=to?(at>=from&&at<=to):(at>=from||at<=to);
+  if(!covered)return false;
+  const dayNames=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  const day=dayNames[pickup.getDay()];
+  const off=normalizeText(driver['Day Off']);
+  if(off && (off===day || off.includes(day)))return false;
+  return true;
+}
+function getSuggestedDrivers(trip) {
+  const pickup=getPickupDate(trip);
+  if(!pickup)return [];
+  const fromArea=normalizeText(fieldMatch(trip,/from area|pickup area|pick.?up location|منطقة الاستلام|منطقة الصعود/i));
+  const activeStatuses=new Set(['assigned','to customer','on the way','standby','at customer']);
+  return allDrivers.filter(driver=>driver['Driver Name']&&driverShiftCovers(driver,pickup)).map(driver=>{
+    const name=normalizeText(driver['Driver Name']);
+    const sameTimeConflict=allTrips.some(other=>{
+      if(other===trip)return false;
+      const assigned=normalizeText(fieldMatch(other,/assigned driver|driver name|السائق/i));
+      const status=normalizeText(fieldMatch(other,/ticket status|status|الحالة/i));
+      const otherPickup=getPickupDate(other);
+      return assigned===name && activeStatuses.has(status) && otherPickup &&
+        otherPickup.toDateString()===pickup.toDateString() &&
+        Math.abs(otherPickup.getTime()-pickup.getTime())<=60*60*1000;
+    });
+    const branch=normalizeText(driver.Branch);
+    const branchMatch=!!(branch&&fromArea&&(fromArea.includes(branch)||branch.includes(fromArea)));
+    return {...driver,_branchMatch:branchMatch,_sameTimeConflict:sameTimeConflict};
+  }).filter(driver=>!driver._sameTimeConflict).sort((a,b)=>
+    Number(b._branchMatch)-Number(a._branchMatch)||
+    String(a['Driver Name']).localeCompare(String(b['Driver Name']))
+  );
+}
+function setSelectOptions(select,values,placeholder,selectedValue='') {
+  const unique=[...new Set((values||[]).map(v=>String(v||'').trim()).filter(Boolean))];
+  select.innerHTML='<option value="">'+escapeHtml(placeholder)+'</option>'+
+    unique.map(value=>'<option value="'+escapeHtml(value)+'">'+escapeHtml(value)+'</option>').join('');
+  if(selectedValue && unique.includes(selectedValue))select.value=selectedValue;
+}
+function controlValue(snapshot,idPart) {
+  const control=(snapshot?.controls||[]).find(item=>String(item.id||'').includes(idPart));
+  return String(control?.value||'').trim();
+}
+function updateTripSaveButton() {
+  const driver=$('allDriversSelect').value,car=$('carsListSelect').value,status=$('ticketStatusSelect').value;
+  const changed=tripEditorOriginal && (
+    normalizeText(driver)!==normalizeText(tripEditorOriginal.driver) ||
+    normalizeText(car)!==normalizeText(tripEditorOriginal.car) ||
+    normalizeText(status)!==normalizeText(tripEditorOriginal.status)
+  );
+  $('saveTripChangesBtn').disabled=!changed || tripEditorLoading;
+}
+async function loadTripCarOptions(driverName,clearSelection=true) {
+  const trip=allTrips[Number($('tripDetailsModal').dataset.tripIndex)];
+  const ticketId=trip&&fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i);
+  const carSelect=$('carsListSelect');
+  carSelect.disabled=true;
+  if(clearSelection)carSelect.innerHTML='<option value="">Loading Cars List for selected driver…</option>';
+  $('tripInspectStatus').textContent='Loading the original Dispatching Cars List for '+driverName+'…';
+  try{
+    const result=await api('/api/trips/inspect',{method:'POST',body:JSON.stringify({ticketId,driverName})});
+    const snapshot=result.detailsSnapshot;
+    if(!result.openedDetails||!snapshot)throw new Error(result.detailsNavigationError||'Could not open the Dispatching Trip Details page.');
+    const cars=snapshot.comboOptions?.Cars||[];
+    const currentCar=controlValue(snapshot,'RadComboBox_Cars_Input');
+    if(!cars.length)throw new Error('Dispatching did not return Cars List options for this driver.');
+    setSelectOptions(carSelect,cars,'Select a car',clearSelection?'':currentCar);
+    carSelect.disabled=false;
+    $('tripInspectStatus').textContent=cars.length+' Cars List options loaded from Dispatching for '+driverName+'.';
+  }catch(error){
+    carSelect.innerHTML='<option value="">Cars List could not be loaded</option>';
+    carSelect.disabled=true;
+    $('tripInspectStatus').textContent='Cars List error: '+error.message;
+  }
+  updateTripSaveButton();
+}
+async function loadTripEditor(index) {
+  const trip=allTrips[index];if(!trip)return;
+  tripEditorLoading=true;
+  $('tripDetailsModal').dataset.tripIndex=String(index);
+  $('tripDetailsTitle').textContent='Trip '+(fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i)||'details');
+  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl'&&String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
+  $('tripInspectStatus').textContent='Reading the original Ticket Details form from Dispatching…';
+  $('tripInspectOutput').classList.add('hidden');
+  $('saveTripChangesBtn').disabled=true;
+  $('allDriversSelect').disabled=true;$('carsListSelect').disabled=true;$('ticketStatusSelect').disabled=true;
+  $('driverChangeReason').value='';$('driverChangeReasonField').classList.add('hidden');
+  $('carsListSelect').innerHTML='<option value="">Select a driver first</option>';
+  $('tripDetailsModal').classList.remove('hidden');
+  const ticketId=fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i);
+  try{
+    const result=await api('/api/trips/inspect',{method:'POST',body:JSON.stringify({ticketId})});
+    const snapshot=result.detailsSnapshot;
+    if(!result.openedDetails||!snapshot)throw new Error(result.detailsNavigationError||'The original Ticket Details page was not reached.');
+    const currentDriver=controlValue(snapshot,'RadComboBox_AllDrivers_Input');
+    const currentCar=controlValue(snapshot,'RadComboBox_Cars_Input');
+    const currentStatus=controlValue(snapshot,'RadComboBox_TicketStatus_Input');
+    tripEditorOriginal={driver:currentDriver,car:currentCar,status:currentStatus};
+    const candidates=getSuggestedDrivers(trip);
+    const ranked=candidates.map((d,i)=>({name:String(d['Driver Name']).trim(),label:(i<5?'Recommended #'+(i+1)+' · ':'')+String(d['Driver Name']).trim()}));
+    $('allDriversSelect').innerHTML='<option value="">Select an available driver</option>'+
+      ranked.map(d=>'<option value="'+escapeHtml(d.name)+'">'+escapeHtml(d.label)+'</option>').join('')+
+      (currentDriver&&!ranked.some(d=>normalizeText(d.name)===normalizeText(currentDriver))?'<option value="'+escapeHtml(currentDriver)+'">'+escapeHtml(currentDriver)+' · currently assigned</option>':'');
+    $('allDriversSelect').value=currentDriver;
+    $('allDriversSelect').disabled=!ranked.length&&!currentDriver;
+    setSelectOptions($('ticketStatusSelect'),snapshot.comboOptions?.TicketStatus||[],'Select Ticket Status',currentStatus);
+    $('ticketStatusSelect').disabled=!(snapshot.comboOptions?.TicketStatus||[]).length;
+    setSelectOptions($('cancellationReasonSelect'),snapshot.comboOptions?.CancellationReason||[],'Not changing cancellation reason');
+    $('cancellationReasonSelect').disabled=!(snapshot.comboOptions?.CancellationReason||[]).length;
+    $('driverSuggestionNote').textContent=candidates.length?
+      candidates.length+' drivers cover the pickup shift. The first five are ranked by branch match, then name.':
+      'No driver recommendation: check the pickup date/time and refresh Driver Availability.';
+    $('tripInspectStatus').textContent='Ticket Status and driver options loaded from Dispatching. Select a driver to load that driver’s Cars List.';
+    $('allDriversSelect').disabled=false;
+    if(currentDriver)await loadTripCarOptions(currentDriver,false);
+  }catch(error){$('tripInspectStatus').textContent='Could not load assignment controls: '+error.message;}
+  finally{tripEditorLoading=false;updateTripSaveButton();}
+}
+function openTripDetails(index) { loadTripEditor(index); }
 async function loadTrips() {
   const button=$('refreshTripsBtn'); button.disabled=true; button.textContent='Loading…';
   $('tripsStatus').textContent='Reading the Trips List from Dispatching…';
@@ -293,14 +408,38 @@ async function loadTrips() {
 }
 
 $('inspectTripBtn')?.addEventListener('click',async()=>{
+  await loadTripEditor(Number($('tripDetailsModal').dataset.tripIndex));
+});
+$('allDriversSelect').addEventListener('change',async()=>{
+  const selected=$('allDriversSelect').value;
+  $('driverChangeReasonField').classList.toggle('hidden',!selected||normalizeText(selected)===normalizeText(tripEditorOriginal?.driver));
+  if(!selected){$('carsListSelect').disabled=true;$('carsListSelect').innerHTML='<option value="">Select a driver first</option>';updateTripSaveButton();return;}
+  await loadTripCarOptions(selected,true);
+});
+['carsListSelect','ticketStatusSelect'].forEach(id=>$(id).addEventListener('change',updateTripSaveButton));
+$('saveTripChangesBtn').addEventListener('click',async()=>{
   const trip=allTrips[Number($('tripDetailsModal').dataset.tripIndex)];
   const ticketId=trip&&fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i);
-  const button=$('inspectTripBtn'),status=$('tripInspectStatus'),output=$('tripInspectOutput');
-  if(!ticketId){status.textContent='Ticket ID was not found for this trip.';return;}
-  button.disabled=true;status.textContent='Reading controls from Dispatching…';output.classList.add('hidden');
-  try{const result=await api('/api/trips/inspect',{method:'POST',body:JSON.stringify({ticketId})});output.textContent=JSON.stringify(result,null,2);output.classList.remove('hidden');status.textContent=result.found?'Inspection completed. No changes were made.':'Trip not found in Dispatching.';}
-  catch(error){status.textContent='Inspection failed: '+error.message;}
-  finally{button.disabled=false;}
+  if(!trip||!tripEditorOriginal)return;
+  const driver=$('allDriversSelect').value,car=$('carsListSelect').value,status=$('ticketStatusSelect').value;
+  const driverChanged=normalizeText(driver)!==normalizeText(tripEditorOriginal.driver);
+  if(driverChanged&&(!driver||!car)){$('tripInspectStatus').textContent='Select a driver and one of its Cars List options before saving.';return;}
+  if(driverChanged&&!$('driverChangeReason').value.trim()){$('tripInspectStatus').textContent='Enter the reason for changing the driver.';return;}
+  const changes={};
+  if(driverChanged)changes.driver=driver;
+  if(normalizeText(car)!==normalizeText(tripEditorOriginal.car))changes.car=car;
+  if(normalizeText(status)!==normalizeText(tripEditorOriginal.status))changes.status=status;
+  if(!Object.keys(changes).length){$('tripInspectStatus').textContent='No changes to save.';return;}
+  const button=$('saveTripChangesBtn');button.disabled=true;button.textContent='Saving…';
+  $('tripInspectStatus').textContent='Sending the staged changes to Dispatching…';
+  try{
+    const result=await api('/api/trips/save',{method:'POST',body:JSON.stringify({
+      ticketId,changes,driverChangeReason:$('driverChangeReason').value.trim(),expected:tripEditorOriginal
+    })});
+    $('tripInspectStatus').textContent=result.verified?'Saved and verified in Dispatching.':'Save could not be verified.';
+    if(result.verified){$('tripDetailsModal').classList.add('hidden');await loadTrips();}
+  }catch(error){$('tripInspectStatus').textContent='Save failed: '+error.message;}
+  finally{button.textContent='Save changes';updateTripSaveButton();}
 });
 
 $('refreshTripsBtn').addEventListener('click',loadTrips);
