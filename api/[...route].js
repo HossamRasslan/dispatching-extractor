@@ -5,7 +5,7 @@ const { setAuthCookie, clearAuthCookie, getSession, checkOrigin } = require('../
 const HEADERS = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
 const FIELDS = ['Driver Name','Phone Number','Car Details','Has Ramp','Ramp Details','Airport Permit','Car Airport Permit','Shift Start','Shift End','Branch'];
 function json(res,status,body){res.writeHead(status,HEADERS);res.end(JSON.stringify(body));}
-function routeOf(req){return(req.url||'/').split('?')[0].replace(/^\\/api\\/?/,'').replace(/\\/$/,'');}
+function routeOf(req){return(req.url||'/').split('?')[0].replace(/^\/api\/?/,'').replace(/\/$/,'');}
 function readBody(req){return new Promise((resolve,reject)=>{let data='';req.on('data',c=>{data+=c;if(data.length>16384)reject(new Error('Request body too large.'));});req.on('end',()=>{try{resolve(data?JSON.parse(data):{});}catch{reject(new Error('Invalid JSON body.'));}});req.on('error',reject);});}
 
 module.exports=async function handler(req,res){
@@ -19,7 +19,7 @@ module.exports=async function handler(req,res){
     if(req.method==='POST' && !checkOrigin(req))return json(res,403,{error:'Request origin rejected.'});
     if(req.method==='POST' && route==='login'){
       const body=await readBody(req);
-      if(typeof body.username!=='string' || !/^[^\\s]{2,100}$/.test(body.username.trim()) ||
+      if(typeof body.username!=='string' || !/^[^\s]{2,100}$/.test(body.username.trim()) ||
          typeof body.password!=='string' || !body.password.length || body.password.length>200){
         return json(res,400,{error:'Enter your Dispatching username and password.'});
       }
