@@ -1,7 +1,6 @@
 const crypto = require('node:crypto');
-const { readState, saveState, ensureInitialAdmin, hashPassword, verifyPassword, findUserByEmail,
-  getUserById, listUsers, createUser, updateUser, saveResetToken, consumeResetToken } = require('../lib/db');
-const { extractDrivers } = require('../lib/scraper');
+const { readState, saveState, savePortalSession, getPortalSession, deletePortalSession } = require('../lib/db');
+const { extractDrivers, authenticateDispatching } = require('../lib/scraper');
 const { setAuthCookie, clearAuthCookie, isAuthenticated, getSession, checkOrigin } = require('../lib/auth');
 
 const HEADERS = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
@@ -32,23 +31,24 @@ module.exports=async function handler(req,res){
   const route=routeOf(req);
   let stage='initialization';
   try{
-    await ensureInitialAdmin();
     if(req.method==='GET' && route==='session'){
       const session=getSession(req);
-      if(!session)return json(res,200,{authenticated:false});
-      const user=await getUserById(session.sub);
-      if(!user || !user.is_active)return json(res,200,{authenticated:false});
-      return json(res,200,{authenticated:true,user:{id:user.id,email:user.email,role:user.role}});
+      if(!session?.username)return json(res,200,{authenticated:false});
+      return json(res,200,{authenticated:true,user:{username:session.username,role:'dispatcher'}});
     }
     if(req.method==='POST' && !checkOrigin(req))return json(res,403,{error:'Request origin rejected.'});
     if(req.method==='POST' && route==='login'){
       const body=await readBody(req);
-      if(!validEmail(body.email) || typeof body.password!=='string')return json(res,400,{error:'Enter a valid email and password.'});
-      const user=await findUserByEmail(body.email.trim().toLowerCase());
-      const valid=user && user.is_active && await verifyPassword(body.password,user.password_hash);
-      if(!valid)return json(res,401,{error:'Incorrect email or password.'});
+      if(typeof body.username!=='string' || !/^[^\\s]{2,100}$/.test(body.username.trim()) ||
+         typeof body.password!=='string' || !body.password.length || body.password.length>200) {
+        return json(res,400,{error:'Enter your Dispatching username and password.'});
+      }
+      const authenticated=await authenticateDispatching(body.username.trim(),body.password);
+      const expiresAt=new Date(Date.now()+8*60*60*1000).toISOString();
+      await savePortalSession(authenticated.username,authenticated.storageState,expiresAt);
+      const user={username:authenticated.username,role:'dispatcher'};
       setAuthCookie(res,user);
-      return json(res,200,{ok:true,user:{id:user.id,email:user.email,role:user.role}});
+      return json(res,200,{ok:true,user});
     }
     if(req.method==='POST' && route==='logout'){
       clearAuthCookie(res);return json(res,200,{ok:true});
@@ -83,9 +83,8 @@ module.exports=async function handler(req,res){
       return json(res,200,{ok:true});
     }
     const session=getSession(req);
-    if(!session)return json(res,401,{error:'Please sign in again.'});
-    const currentUser=await getUserById(session.sub);
-    if(!currentUser || !currentUser.is_active)return json(res,401,{error:'This account is disabled. Contact an administrator.'});
+    if(!session?.username)return json(res,401,{error:'Please sign in to Dispatching again.'});
+    const currentUser={username:session.username,role:'dispatcher'};
     if(req.method==='GET' && route==='drivers')return json(res,200,await readState());
     if(req.method==='GET' && route==='export.csv'){
       if(currentUser.role==='viewer')return json(res,403,{error:'Your role cannot export data.'});
@@ -144,7 +143,7 @@ module.exports=async function handler(req,res){
     }
     return json(res,404,{error:'API route not found.'});
   }catch(error){
-    if(error && error.code==='23505')return json(res,409,{error:'A user with this email already exists.'});
+
     console.error('Dispatching API error:',{stage,name:error?.name,code:error?.code});
     return json(res,500,{error:error?.message||'Unexpected server error.'});
   }
