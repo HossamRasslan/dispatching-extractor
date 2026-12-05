@@ -212,7 +212,7 @@ function renderTrips() {
     }
     return true;
   });
-  $('tripHead').innerHTML='<tr>'+visibleTripHeaders.map(h=>'<th>'+escapeHtml(h.replace(/^Column (\\d+)$/,'Additional field $1'))+'</th>').join('')+'<th>Details</th></tr>';
+  $('tripHead').innerHTML='<tr>'+visibleTripHeaders.map(h=>'<th>'+escapeHtml(h.replace(/^Column (\d+)$/,'Additional field $1'))+'</th>').join('')+'<th>Details</th></tr>';
   $('tripRows').innerHTML=rows.map(trip=>{
     const originalIndex=allTrips.indexOf(trip);
     return '<tr data-trip-index="'+originalIndex+'">'+visibleTripHeaders.map(h=>'<td>'+escapeHtml(trip[h]||'—')+'</td>').join('')+'<td><button type="button" class="secondary trip-open" data-trip-index="'+originalIndex+'">View</button></td></tr>';
@@ -249,7 +249,7 @@ function populateTripFilters() {
 function openTripDetails(index) {
   const trip=allTrips[index]; if(!trip) return;
   $('tripDetailsTitle').textContent='Trip '+(fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i)||'details');
-  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl' && String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
+  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl' && String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
   $('tripDetailsModal').classList.remove('hidden');
 }
 async function loadTrips() {
