@@ -250,7 +250,8 @@ function populateTripFilters() {
   renderTripCheckboxFilter('status',statuses);
 }
 function normalizeText(value) {
-  return String(value || '').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+  const text=String(value || '').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
+  return text==='select'?'':text;
 }
 function getPickupDate(trip) {
   const raw=fieldMatch(trip,/pick.?up.*date|pickup.*time|موعد.*استلام|تاريخ.*الاستلام/i);
@@ -357,10 +358,11 @@ async function loadTripEditor(index) {
     const result=await api('/api/trips/inspect',{method:'POST',body:JSON.stringify({ticketId})});
     const snapshot=result.detailsSnapshot;
     if(!result.openedDetails||!snapshot)throw new Error(result.detailsNavigationError||'The original Ticket Details page was not reached.');
-    const currentDriver=controlValue(snapshot,'RadComboBox_AllDrivers_Input');
-    const currentCar=controlValue(snapshot,'RadComboBox_Cars_Input');
+    const rawDriver=controlValue(snapshot,'RadComboBox_AllDrivers_Input');
+    const rawCar=controlValue(snapshot,'RadComboBox_Cars_Input');
+    const currentDriver=normalizeText(rawDriver)?rawDriver:'';
     const currentStatus=controlValue(snapshot,'RadComboBox_TicketStatus_Input');
-    tripEditorOriginal={driver:currentDriver,car:currentCar,status:currentStatus};
+    tripEditorOriginal={driver:rawDriver,car:rawCar,status:currentStatus};
     const candidates=getSuggestedDrivers(trip);
     const ranked=candidates.map((d,i)=>({name:String(d['Driver Name']).trim(),label:(i<5?'Recommended #'+(i+1)+' · ':'')+String(d['Driver Name']).trim()}));
     $('allDriversSelect').innerHTML='<option value="">Select an available driver</option>'+
