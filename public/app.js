@@ -269,6 +269,47 @@ function populateTripFilters(portalProvinces = []) {
   renderTripCheckboxFilter('province',provinces);
   renderTripCheckboxFilter('status',statuses);
 }
+async function loadTripPortalOptions(index) {
+  const trip=allTrips[index];
+  const ticketId=trip&&fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i);
+  if(!ticketId) return;
+  const status=$('tripInspectStatus'),output=$('tripInspectOutput');
+  status.textContent='Loading driver and car options from Dispatching…';
+  try {
+    const result=await api('/api/trips/inspect',{method:'POST',body:JSON.stringify({ticketId})});
+    const snapshot=result.detailsSnapshot;
+    if(!result.openedDetails || !snapshot || !/\/AGM\/181\/Tickets\/Details\//i.test(snapshot.url||'')) {
+      throw new Error(result.detailsNavigationError||'Could not read the real Dispatching Ticket Details page.');
+    }
+    const options=snapshot.comboOptions||{};
+    const portalCars=options.Cars||[];
+    const portalDrivers=options.AllDrivers||[];
+    const portalStatuses=options.TicketStatus||[];
+    const carSelect=$('carsListSelect');
+    if(carSelect && portalCars.length) {
+      carSelect.innerHTML='<option value="">Select a car</option>'+portalCars.map(value=>'<option value="'+escapeHtml(value)+'">'+escapeHtml(value)+'</option>').join('');
+      carSelect.disabled=false;
+      carSelect.dataset.source='dispatching';
+    }
+    const driverSelect=$('allDriversSelect');
+    if(driverSelect && portalDrivers.length) {
+      driverSelect.innerHTML='<option value="">Select a driver</option>'+portalDrivers.map(value=>'<option value="'+escapeHtml(value)+'">'+escapeHtml(value)+'</option>').join('');
+      driverSelect.disabled=false;
+      driverSelect.dataset.source='dispatching';
+    }
+    const statusSelect=$('ticketStatusSelect');
+    if(statusSelect && portalStatuses.length) {
+      statusSelect.innerHTML=portalStatuses.map(value=>'<option value="'+escapeHtml(value)+'" '+(/^opened$/i.test(value)?'selected':'')+'>'+escapeHtml(value)+'</option>').join('');
+      statusSelect.disabled=false;
+      statusSelect.dataset.source='dispatching';
+    }
+    output.textContent=JSON.stringify({ticketId,detailsUrl:snapshot.url,carOptions:portalCars,driverOptions:portalDrivers.length,statusOptions:portalStatuses},null,2);
+    output.classList.remove('hidden');
+    status.textContent='Dispatching options loaded. No changes were made.';
+  } catch(error) {
+    status.textContent='Could not load Dispatching options: '+error.message;
+  }
+}
 function openTripDetails(index) {
   const trip=allTrips[index]; if(!trip) return;
   $('tripDetailsTitle').textContent='Trip '+(fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i)||'details');
@@ -289,6 +330,10 @@ function openTripDetails(index) {
     statusSelect.innerHTML='<option value="">Select a status</option>'+statuses.map(status=>'<option>'+escapeHtml(status)+'</option>').join('');
   }
   $('tripDetailsModal').dataset.tripIndex=String(index); $('tripInspectStatus').textContent=''; $('tripInspectOutput').classList.add('hidden'); $('tripDetailsModal').classList.remove('hidden');
+  if(driverSelect) driverSelect.disabled=true;
+  if(carSelect) carSelect.disabled=true;
+  if(statusSelect) statusSelect.disabled=true;
+  loadTripPortalOptions(index);
 }
 async function loadTrips() {
   const button=$('refreshTripsBtn'); button.disabled=true; button.textContent='Loading…';
