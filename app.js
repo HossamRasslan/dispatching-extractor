@@ -265,7 +265,7 @@ function openTripDetails(index) {
     const statuses=[...new Set(allTrips.map(t=>fieldMatch(t,/status|الحالة/i)).filter(Boolean))].sort();
     statusSelect.innerHTML='<option value="">Select a status</option>'+statuses.map(status=>'<option>'+escapeHtml(status)+'</option>').join('');
   }
-  $('tripDetailsModal').classList.remove('hidden');
+  $('tripDetailsModal').dataset.tripIndex=String(index); $('tripInspectStatus').textContent=''; $('tripInspectOutput').classList.add('hidden'); $('tripDetailsModal').classList.remove('hidden');
 }
 async function loadTrips() {
   const button=$('refreshTripsBtn'); button.disabled=true; button.textContent='Loading…';
@@ -291,6 +291,18 @@ async function loadTrips() {
     if(/session has expired|sign in to Dispatching/i.test(err.message)){currentUser=null;showLogin();}
   } finally {button.disabled=false;button.textContent='↻ Load Trips';}
 }
+
+$('inspectTripBtn')?.addEventListener('click',async()=>{
+  const trip=allTrips[Number($('tripDetailsModal').dataset.tripIndex)];
+  const ticketId=trip&&fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i);
+  const button=$('inspectTripBtn'),status=$('tripInspectStatus'),output=$('tripInspectOutput');
+  if(!ticketId){status.textContent='Ticket ID was not found for this trip.';return;}
+  button.disabled=true;status.textContent='Reading controls from Dispatching…';output.classList.add('hidden');
+  try{const result=await api('/api/trips/inspect',{method:'POST',body:JSON.stringify({ticketId})});output.textContent=JSON.stringify(result,null,2);output.classList.remove('hidden');status.textContent=result.found?'Inspection completed. No changes were made.':'Trip not found in Dispatching.';}
+  catch(error){status.textContent='Inspection failed: '+error.message;}
+  finally{button.disabled=false;}
+});
+
 $('refreshTripsBtn').addEventListener('click',loadTrips);
 ['tripSearch','tripFrom','tripTo'].forEach(id=>$(id).addEventListener(id==='tripSearch'?'input':'change',renderTrips));
 function toggleTripMenu(kind) {
