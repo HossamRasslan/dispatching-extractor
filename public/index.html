@@ -21,6 +21,22 @@
     .trips-placeholder strong{display:block;color:#34445c;margin-bottom:8px;font-size:14px}
     .trips-placeholder p{margin:0 auto;color:#7a879b;font-size:12px;line-height:1.6;max-width:620px}
     @media(max-width:520px){.workspace-tabs{width:100%}.workspace-tab{flex:1;justify-content:center;padding:11px 8px}.trips-intro{flex-direction:column}}
+
+    .trips-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:18px 0}
+    .trips-filters>input,.trips-filters>select,.trips-filters label{min-width:150px;flex:1}
+    .trips-filters label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#69788d}
+    .trips-filters input,.trips-filters select{padding:10px;border:1px solid #dce3ed;border-radius:8px;background:#fff;color:#26364d;font:inherit}
+    .trips-diagnostics{font-size:11px;color:#748097;white-space:pre-wrap;margin-top:12px}
+    .trip-modal{position:fixed;inset:0;background:#101c2b88;z-index:50;display:grid;place-items:center;padding:20px}
+    .trip-modal.hidden{display:none}
+    .trip-modal-card{width:min(760px,100%);max-height:85vh;overflow:auto;background:#fff;border-radius:14px;padding:20px;box-shadow:0 20px 60px #0003}
+    .trip-modal-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+    .trip-modal-header h3{margin:0;color:#1d2c43}
+    .trip-details-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .trip-detail{padding:10px;border:1px solid #e5eaf1;border-radius:8px;min-width:0}
+    .trip-detail small{display:block;color:#7b8798;margin-bottom:5px}
+    .trip-detail strong{display:block;color:#26364d;overflow-wrap:anywhere;font-size:13px}
+    @media(max-width:560px){.trip-details-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -48,9 +64,20 @@
     </section>
     <section id="tripsPage" class="workspace-page" role="tabpanel" aria-labelledby="tripsTab" hidden>
       <div class="panel">
-        <div class="trips-intro"><div><h2 class="trips-title">Live Trips</h2><p class="trips-description">A separate workspace for Dispatching trips. It will have its own filters, live refresh, trip details and driver assignment flow. Driver Availability remains independent.</p></div><span class="trips-status">● Separate workspace</span></div>
-        <div class="trips-placeholder"><strong>Trips workspace foundation</strong><p>The tab and isolated page are ready. The next step is to inspect the real Trips List grid and its Details/Assign controls before connecting live trip data or enabling assignment. No sample trips or simulated assignment actions are shown.</p></div>
+        <div class="trips-intro"><div><h2 class="trips-title">Live Trips</h2><p class="trips-description">Trips are read directly from Dispatching using your existing sign-in session. This workspace has independent filters and data.</p></div><button id="refreshTripsBtn" class="primary" type="button">↻ Load Trips</button></div>
+        <div class="trips-filters">
+          <input id="tripSearch" placeholder="Search trip, customer, driver…" aria-label="Search trips">
+          <select id="tripProvince"><option value="">All provinces</option></select>
+          <select id="tripStatus"><option value="">All statuses</option></select>
+          <label>Pickup from <input id="tripFrom" type="datetime-local"></label>
+          <label>Pickup to <input id="tripTo" type="datetime-local"></label>
+        </div>
+        <div id="tripsStatus" class="status">Trips have not been loaded yet.</div>
+        <div id="tripsWarnings" class="notice hidden"></div>
+        <div class="table-wrap"><table><thead id="tripHead"></thead><tbody id="tripRows"></tbody></table><div id="tripsEmpty" class="empty"><strong>No trips loaded</strong>Use “Load Trips” to read the current Trips List from Dispatching.</div></div>
+        <div id="tripDiagnostics" class="trips-diagnostics hidden"></div>
       </div>
+      <div id="tripDetailsModal" class="trip-modal hidden" role="dialog" aria-modal="true" aria-labelledby="tripDetailsTitle"><div class="trip-modal-card"><div class="trip-modal-header"><h3 id="tripDetailsTitle">Trip details</h3><button id="closeTripDetails" class="secondary" type="button">Close</button></div><div id="tripDetailsBody" class="trip-details-grid"></div></div></div>
     </section>
     <div class="status">Source: dispatching.londoncabeg.com · Shared Dispatching sign-in, separate page data and controls.</div>
   </main>
