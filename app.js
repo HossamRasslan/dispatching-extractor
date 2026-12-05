@@ -254,7 +254,16 @@ function normalizeText(value) {
   return text==='select'?'':text;
 }
 function getPickupDate(trip) {
-  const raw=fieldMatch(trip,/pick.?up.*date|pickup.*time|موعد.*استلام|تاريخ.*الاستلام/i);
+  const raw=fieldMatch(trip,/pick.?up.*date|pickup.*time|موعد.*استلام|تاريخ.*الاستلام/i).trim();
+  const numeric=raw.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+  if(numeric){
+    let hour=Number(numeric[4]||0);
+    const meridiem=String(numeric[7]||'').toUpperCase();
+    if(meridiem==='PM'&&hour<12)hour+=12;
+    if(meridiem==='AM'&&hour===12)hour=0;
+    const parsed=new Date(Number(numeric[3]),Number(numeric[2])-1,Number(numeric[1]),hour,Number(numeric[5]||0),Number(numeric[6]||0));
+    return Number.isFinite(parsed.getTime())?parsed:null;
+  }
   const parsed=Date.parse(raw);
   return Number.isFinite(parsed)?new Date(parsed):null;
 }
@@ -269,8 +278,9 @@ function driverShiftCovers(driver,pickup) {
   if(!covered)return false;
   const dayNames=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
   const day=dayNames[pickup.getDay()];
+  const arabicDays=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
   const off=normalizeText(driver['Day Off']);
-  if(off && (off===day || off.includes(day)))return false;
+  if(off && (off===day || off.includes(day) || off.includes(normalizeText(arabicDays[pickup.getDay()]))))return false;
   return true;
 }
 function getSuggestedDrivers(trip) {
@@ -374,7 +384,7 @@ async function loadTripEditor(index) {
     setSelectOptions($('ticketStatusSelect'),snapshot.comboOptions?.TicketStatus||[],'Select Ticket Status',currentStatus);
     $('ticketStatusSelect').disabled=!(snapshot.comboOptions?.TicketStatus||[]).length;
     $('driverSuggestionNote').textContent=candidates.length?
-      candidates.length+' drivers cover the pickup shift. The first five are ranked by branch match, then name.':
+      candidates.length+' drivers cover the pickup shift. Same-time active assignments are excluded; the first five are ranked by branch match, then name.':
       'No driver recommendation: check the pickup date/time and refresh Driver Availability.';
     $('tripInspectStatus').textContent='Ticket Status and driver options loaded from Dispatching. Select a driver to load that driver’s Cars List.';
     $('allDriversSelect').disabled=false;
