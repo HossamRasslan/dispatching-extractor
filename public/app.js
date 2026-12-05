@@ -194,6 +194,27 @@ const fieldMatch = (record, pattern) => {
   const key = Object.keys(record || {}).find(name => pattern.test(name));
   return key ? String(record[key] || '') : '';
 };
+function normalizeMatchText(value) {
+  return String(value || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+}
+function tripDisplayValue(trip, key) {
+  const value=String(trip[key] || '').trim();
+  if (!/^assigned car$/i.test(key) || !value) return value || '—';
+  const assignedDriver=fieldMatch(trip,/^assigned driver$/i).trim();
+  if (!assignedDriver) return value;
+  const carText=normalizeMatchText(value), driverText=normalizeMatchText(assignedDriver);
+  // Dispatching sometimes fills the Assigned Car grid cell with the driver's name.
+  // Resolve that value against the saved Driver Availability extract and display
+  // the actual vehicle details instead.
+  if (carText!==driverText && !carText.startsWith(driverText) && !driverText.startsWith(carText)) return value;
+  let matches=allDrivers.filter(d=>normalizeMatchText(d['Driver Name'])===driverText);
+  if (!matches.length) matches=allDrivers.filter(d=>{
+    const name=normalizeMatchText(d['Driver Name']);
+    return name && (name.startsWith(driverText) || driverText.startsWith(name));
+  });
+  matches=matches.filter(d=>String(d['Car Details']||'').trim());
+  return matches.length===1 ? String(matches[0]['Car Details']).trim() : 'Vehicle not found in Driver Availability';
+}
 function renderTrips() {
   const q=$('tripSearch').value.trim().toLowerCase();
   const from=$('tripFrom').value ? new Date($('tripFrom').value).getTime() : null;
@@ -216,7 +237,7 @@ function renderTrips() {
   $('tripHead').innerHTML='<tr>'+visibleTripHeaders.map(h=>'<th>'+escapeHtml(h.replace(/^Column (\d+)$/,'Additional field $1'))+'</th>').join('')+'<th>Details</th></tr>';
   $('tripRows').innerHTML=rows.map(trip=>{
     const originalIndex=allTrips.indexOf(trip);
-    return '<tr data-trip-index="'+originalIndex+'">'+visibleTripHeaders.map(h=>'<td>'+escapeHtml(trip[h]||'—')+'</td>').join('')+'<td><button type="button" class="secondary trip-open" data-trip-index="'+originalIndex+'">View</button></td></tr>';
+    return '<tr data-trip-index="'+originalIndex+'">'+visibleTripHeaders.map(h=>'<td>'+escapeHtml(tripDisplayValue(trip,h))+'</td>').join('')+'<td><button type="button" class="secondary trip-open" data-trip-index="'+originalIndex+'">View</button></td></tr>';
   }).join('');
   $('tripsEmpty').classList.toggle('hidden',rows.length>0);
   $('tripsEmpty').innerHTML=allTrips.length?'<strong>No matching trips</strong>Adjust the filters to see more results.':'<strong>No trips loaded</strong>Use “Load Trips” to read the current Trips List from Dispatching.';
@@ -275,8 +296,8 @@ async function loadTrips() {
   $('tripsWarnings').classList.add('hidden'); $('tripDiagnostics').classList.add('hidden');
   try {
     const data=await api('/api/trips/extract',{method:'POST',body:'{}'});
-    allTrips=data.trips||[];
-    tripHeaders=allTrips.length?Object.keys(allTrips[0]).filter(h=>h!=='__detailsUrl'):(data.diagnostics?.grid?.headers||[]);
+    allTrips=(data.trips||[]).map(trip=>{const clean={...trip};delete clean['Column 18'];return clean;});
+    tripHeaders=allTrips.length?Object.keys(allTrips[0]).filter(h=>h!=='__detailsUrl' && h!=='Column 18'):(data.diagnostics?.grid?.headers||[]).filter(h=>h!=='Column 18');
     visibleTripHeaders=tripHeaders.filter(h=>allTrips.some(t=>String(t[h]??'').trim()!==''));
     tripDiagnostics=data.diagnostics||null;
     tripsLoadedAt=data.extractedAt||new Date().toISOString();
