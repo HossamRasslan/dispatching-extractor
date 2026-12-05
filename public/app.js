@@ -234,6 +234,7 @@ function renderTrips() {
     }
     return true;
   });
+  $('visibleTripCount').textContent=rows.length.toLocaleString();
   $('tripHead').innerHTML='<tr>'+visibleTripHeaders.map(h=>'<th>'+escapeHtml(h.replace(/^Column (\d+)$/,'Additional field $1'))+'</th>').join('')+'<th>Details</th></tr>';
   $('tripRows').innerHTML=rows.map(trip=>{
     const originalIndex=allTrips.indexOf(trip);
@@ -290,20 +291,25 @@ async function loadTripPortalOptions(index) {
       carSelect.innerHTML='<option value="">Select a car</option>'+portalCars.map(value=>'<option value="'+escapeHtml(value)+'">'+escapeHtml(value)+'</option>').join('');
       carSelect.disabled=false;
       carSelect.dataset.source='dispatching';
+      carSelect.dataset.originalValue=carSelect.value;
     }
     const driverSelect=$('allDriversSelect');
     if(driverSelect && portalDrivers.length) {
       driverSelect.innerHTML='<option value="">Select a driver</option>'+portalDrivers.map(value=>'<option value="'+escapeHtml(value)+'">'+escapeHtml(value)+'</option>').join('');
       driverSelect.disabled=false;
       driverSelect.dataset.source='dispatching';
+      driverSelect.dataset.originalValue=driverSelect.value;
     }
     const statusSelect=$('ticketStatusSelect');
     if(statusSelect && portalStatuses.length) {
       statusSelect.innerHTML=portalStatuses.map(value=>'<option value="'+escapeHtml(value)+'" '+(/^opened$/i.test(value)?'selected':'')+'>'+escapeHtml(value)+'</option>').join('');
       statusSelect.disabled=false;
       statusSelect.dataset.source='dispatching';
+      statusSelect.dataset.originalValue=statusSelect.value;
     }
-    output.textContent=JSON.stringify({ticketId,detailsUrl:snapshot.url,carOptions:portalCars,driverOptions:portalDrivers.length,statusOptions:portalStatuses},null,2);
+    const saveButton=$('saveTripChangesBtn');
+    if(saveButton) { saveButton.disabled=false; saveButton.dataset.ticketId=String(ticketId); }
+    output.textContent=JSON.stringify({ticketId,detailsUrl:snapshot.url,carOptions:portalCars,driverOptions:portalDrivers.length,statusOptions:portalStatuses,cancellationReasons:cancelReasons},null,2);
     output.classList.remove('hidden');
     status.textContent='Dispatching options loaded. No changes were made.';
   } catch(error) {
@@ -329,11 +335,21 @@ function openTripDetails(index) {
     const statuses=[...new Set(allTrips.map(t=>fieldMatch(t,/status|الحالة/i)).filter(Boolean))].sort();
     statusSelect.innerHTML='<option value="">Select a status</option>'+statuses.map(status=>'<option>'+escapeHtml(status)+'</option>').join('');
   }
+  const cancelSelect=$('cancellationReasonSelect'); if(cancelSelect){cancelSelect.innerHTML='<option value="">Select a reason</option>';cancelSelect.disabled=true;}
+  const saveButton=$('saveTripChangesBtn'); if(saveButton){saveButton.disabled=true;saveButton.dataset.ticketId='';}
+  ['allDriversSelect','carsListSelect','ticketStatusSelect'].forEach(id=>{const el=$(id);if(el)el.dataset.originalValue='';});
   $('tripDetailsModal').dataset.tripIndex=String(index); $('tripInspectStatus').textContent=''; $('tripInspectOutput').classList.add('hidden'); $('tripDetailsModal').classList.remove('hidden');
   if(driverSelect) driverSelect.disabled=true;
   if(carSelect) carSelect.disabled=true;
   if(statusSelect) statusSelect.disabled=true;
   loadTripPortalOptions(index);
+  ['allDriversSelect','carsListSelect','ticketStatusSelect','cancellationReasonSelect'].forEach(id=>$(id)?.addEventListener('change',updateTripSaveState,{once:false}));
+}
+function updateTripSaveState(){
+  const button=$('saveTripChangesBtn'); if(!button?.dataset.ticketId)return;
+  const changed=['allDriversSelect','carsListSelect','ticketStatusSelect','cancellationReasonSelect'].some(id=>{const el=$(id);return el&&!el.disabled&&el.value!==el.dataset.originalValue;});
+  button.disabled=!changed;
+  button.textContent=changed?'Save changes':'No changes';
 }
 async function loadTrips() {
   const button=$('refreshTripsBtn'); button.disabled=true; button.textContent='Loading…';
@@ -359,6 +375,19 @@ async function loadTrips() {
     if(/session has expired|sign in to Dispatching/i.test(err.message)){currentUser=null;showLogin();}
   } finally {button.disabled=false;button.textContent='↻ Load Trips';}
 }
+
+$('saveTripChangesBtn')?.addEventListener('click',async()=>{
+  const button=$('saveTripChangesBtn');
+  const payload={ticketId:button.dataset.ticketId,driver:$('allDriversSelect').value,car:$('carsListSelect').value,status:$('ticketStatusSelect').value,cancellationReason:$('cancellationReasonSelect').value};
+  if(!payload.ticketId)return;
+  button.disabled=true;button.textContent='Saving…';$('tripInspectStatus').textContent='Applying changes to Dispatching and verifying…';
+  try{
+    const result=await api('/api/trips/save',{method:'POST',body:JSON.stringify(payload)});
+    $('tripInspectStatus').textContent=result.verified?'Saved and verified in Dispatching.':'Save sent, but verification was inconclusive: '+(result.message||'');
+    if(result.verified){button.textContent='Saved';['allDriversSelect','carsListSelect','ticketStatusSelect','cancellationReasonSelect'].forEach(id=>{const el=$(id);if(el)el.dataset.originalValue=el.value;});}
+    else {button.textContent='Save changes';button.disabled=false;}
+  }catch(error){$('tripInspectStatus').textContent='Save failed: '+error.message;button.textContent='Save changes';button.disabled=false;}
+});
 
 $('inspectTripBtn')?.addEventListener('click',async()=>{
   const trip=allTrips[Number($('tripDetailsModal').dataset.tripIndex)];
