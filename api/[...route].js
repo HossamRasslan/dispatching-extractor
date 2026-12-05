@@ -51,14 +51,14 @@ module.exports=async function handler(req,res){
       const body=await readBody(req);
       const storageState=await getPortalSession(session.username);
       if(!storageState){clearAuthCookie(res);return json(res,401,{error:'Your Dispatching session has expired. Sign in again to continue.'});}
-      const result=await inspectTripControls({storageState,ticketId:body.ticketId});
+      const result=await inspectTripControls({storageState,ticketId:body.ticketId,driverName:body.driverName});
       return json(res,200,{...result,inspectedAt:new Date().toISOString()});
     }
     if(req.method==='POST' && route==='trips/save'){
       const body=await readBody(req);
       const storageState=await getPortalSession(session.username);
       if(!storageState){clearAuthCookie(res);return json(res,401,{error:'Your Dispatching session has expired. Sign in again to continue.'});}
-      const result=await saveTripChanges({storageState,ticketId:body.ticketId,changes:{driver:body.driver,car:body.car,status:body.status,cancellationReason:body.cancellationReason}});
+      const result=await saveTripChanges({storageState,ticketId:body.ticketId,changes:{driver:body.driver,car:body.car,status:body.status,cancellationReason:body.cancellationReason,driverChangeReason:body.driverChangeReason},expected:body.expected});
       return json(res,200,{...result,savedAt:new Date().toISOString()});
     }
     if(req.method==='POST' && route==='trips/extract'){
