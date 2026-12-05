@@ -1,5 +1,5 @@
 const { readState, saveState, savePortalSession, getPortalSession, deletePortalSession } = require('../lib/db');
-const { extractDrivers, authenticateDispatching } = require('../lib/scraper');
+const { extractDrivers, extractTrips, authenticateDispatching } = require('../lib/scraper');
 const { setAuthCookie, clearAuthCookie, getSession, checkOrigin } = require('../lib/auth');
 
 const HEADERS = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
@@ -46,6 +46,15 @@ module.exports=async function handler(req,res){
       const csv=[FIELDS,...state.drivers.map(d=>FIELDS.map(f=>d[f]??''))].map(r=>r.map(cell).join(',')).join('\\r\\n');
       res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="available-drivers.csv"','Cache-Control':'no-store'});
       return res.end('\\uFEFF'+csv);
+    }
+    if(req.method==='POST' && route==='trips/extract'){
+      const storageState=await getPortalSession(session.username);
+      if(!storageState){
+        clearAuthCookie(res);
+        return json(res,401,{error:'Your Dispatching session has expired. Sign in again to continue.'});
+      }
+      const result=await extractTrips({storageState});
+      return json(res,200,{...result,extractedAt:new Date().toISOString(),count:result.trips.length});
     }
     if(req.method==='POST' && route==='extract'){
       const storageState=await getPortalSession(session.username);
