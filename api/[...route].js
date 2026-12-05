@@ -1,5 +1,5 @@
 const { readState, saveState, savePortalSession, getPortalSession, deletePortalSession } = require('../lib/db');
-const { extractDrivers, extractTrips, inspectTripControls, authenticateDispatching } = require('../lib/scraper');
+const { extractDrivers, extractTrips, inspectTripControls, saveTripChanges, authenticateDispatching } = require('../lib/scraper');
 const { setAuthCookie, clearAuthCookie, getSession, checkOrigin } = require('../lib/auth');
 
 const HEADERS = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
@@ -53,6 +53,13 @@ module.exports=async function handler(req,res){
       if(!storageState){clearAuthCookie(res);return json(res,401,{error:'Your Dispatching session has expired. Sign in again to continue.'});}
       const result=await inspectTripControls({storageState,ticketId:body.ticketId});
       return json(res,200,{...result,inspectedAt:new Date().toISOString()});
+    }
+    if(req.method==='POST' && route==='trips/save'){
+      const body=await readBody(req);
+      const storageState=await getPortalSession(session.username);
+      if(!storageState){clearAuthCookie(res);return json(res,401,{error:'Your Dispatching session has expired. Sign in again to continue.'});}
+      const result=await saveTripChanges({storageState,ticketId:body.ticketId,changes:{driver:body.driver,car:body.car,status:body.status,cancellationReason:body.cancellationReason}});
+      return json(res,200,{...result,savedAt:new Date().toISOString()});
     }
     if(req.method==='POST' && route==='trips/extract'){
       const storageState=await getPortalSession(session.username);
