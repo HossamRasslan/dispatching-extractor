@@ -14,6 +14,19 @@ function escapeHtml(value) {
 }
 function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); }
 function showApp() { $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
+function normalizeDriverRamp(driver) {
+  const carDetails = String(driver['Car Details'] || '');
+  const rampDetails = String(driver['Ramp Details'] || '');
+  if (carDetails.includes('Ⓡ')) return { ...driver, 'Has Ramp': 'Yes' };
+  if (rampDetails.includes('♿') || (rampDetails.includes('سلم صعود') && !rampDetails.includes('بدون'))) {
+    return { ...driver, 'Has Ramp': 'Yes' };
+  }
+  if (rampDetails.includes('بدون') || rampDetails.includes('لا يوجد') || rampDetails.includes('ليس لديها')) {
+    return { ...driver, 'Has Ramp': 'No' };
+  }
+  return { ...driver, 'Has Ramp': driver['Has Ramp'] || 'Unknown' };
+}
+
 function renderBranchFilters(branches) {
   const menu=$('branchMenu');
   const allSelected=!selectedBranches || selectedBranches.length===branches.length;
@@ -48,7 +61,7 @@ function render() {
   $('empty').classList.toggle('hidden', rows.length>0);
 }
 function update(data) {
-  allDrivers=data.drivers||[];
+  allDrivers=(data.drivers||[]).map(normalizeDriverRamp);
   $('driverCount').textContent=allDrivers.length;
   $('rampCount').textContent=allDrivers.filter(d=>d['Has Ramp']==='Yes').length;
   $('lastExtract').textContent=data.extractedAt ? new Date(data.extractedAt).toLocaleString() : 'Never';
