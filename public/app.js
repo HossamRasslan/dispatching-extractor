@@ -36,6 +36,9 @@ function render() {
     <td>${escapeHtml(d['Phone Number']) || '—'}</td>
     <td>${escapeHtml(d['Car Details']) || '—'}</td>
     <td>${escapeHtml(d['Has Ramp']) || 'Unknown'}</td>
+    <td>${escapeHtml(d['Ramp Details']) || '—'}</td>
+    <td>${escapeHtml(d['Airport Permit']) || '—'}</td>
+    <td>${escapeHtml(d['Car Airport Permit']) || '—'}</td>
     <td>${escapeHtml(d['Shift Start']) || '—'}</td>
     <td>${escapeHtml(d['Shift End']) || '—'}</td>
     <td>${escapeHtml(d['Day Off']) || '—'}</td>
