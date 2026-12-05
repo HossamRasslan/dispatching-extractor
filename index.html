@@ -115,7 +115,7 @@
             <div class="trip-editor-field"><label for="ticketStatusSelect">Ticket Status</label><select id="ticketStatusSelect" disabled><option value="">Status changes are not connected yet</option></select></div>
             <div class="trip-editor-field"><label for="cancellationReasonSelect">Cancellation Reason</label><select id="cancellationReasonSelect" disabled><option value="">Cancellation reasons will load from Dispatching</option></select></div>
           </div>
-          <div class="trip-editor-note">These controls are shown in the agreed layout. They remain disabled until the real Dispatching options and update actions are inspected and connected. No trip changes can be made from this screen yet.</div>
+          <div class="trip-editor-note">Read-only inspection: load the selected trip’s real Dispatching form controls and available options. This does not save or change the trip.</div><div class="trip-editor-actions"><button id="inspectTripBtn" class="secondary" type="button">Inspect Dispatching controls</button><span id="tripInspectStatus" class="status"></span></div><pre id="tripInspectOutput" class="trips-diagnostics hidden"></pre>
         </section>
         <h4 class="trip-details-heading">Trip details</h4>
         <div id="tripDetailsBody" class="trip-details-grid"></div></div></div>
