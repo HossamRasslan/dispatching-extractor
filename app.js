@@ -1,5 +1,6 @@
 const $ = id => document.getElementById(id);
 let allDrivers = [];
+let selectedBranches = null;
 let currentUser = null;
 
 async function api(url, options={}) {
@@ -14,24 +15,33 @@ function escapeHtml(value) {
 function showLogin() { $('loginView').classList.remove('hidden'); $('appView').classList.add('hidden'); }
 function showApp() { $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden'); }
 function renderBranchFilters(branches) {
-  const select=$('branchFilter'), previous=select.value;
-  select.innerHTML='<option value="">All branches</option>'+branches.map(b=>`<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
-  if (branches.includes(previous)) select.value=previous;
+  const menu=$('branchMenu');
+  const allSelected=!selectedBranches || selectedBranches.length===branches.length;
+  menu.innerHTML=`
+    <label class="branch-choice all"><input type="checkbox" data-branch-all ${allSelected?'checked':''}> All branches</label>
+    ${branches.map(branch=>`<label class="branch-choice"><input type="checkbox" data-branch="${escapeHtml(branch)}" ${allSelected || selectedBranches.includes(branch)?'checked':''}> ${escapeHtml(branch)}</label>`).join('')}
+  `;
+  const selectedCount=allSelected?branches.length:(selectedBranches||[]).length;
+  $('branchDropdownButton').innerHTML=`${allSelected?'All branches':selectedCount===0?'No branches':selectedCount+' branch(es)'} <span aria-hidden="true">▾</span>`;
 }
 function render() {
-  const q=$('search').value.toLowerCase(), branch=$('branchFilter').value, ramp=$('rampFilter').value;
-  const rows=allDrivers.filter(d => (!branch || d.Branch===branch) && (!ramp || d['Has Ramp']===ramp) && (!q || Object.values(d).join(' ').toLowerCase().includes(q)));
+  const q=$('search').value.toLowerCase(), ramp=$('rampFilter').value;
+  const rows=allDrivers.filter(d =>
+    (!selectedBranches || selectedBranches.includes(d.Branch)) &&
+    (!ramp || d['Has Ramp']===ramp) &&
+    (!q || Object.values(d).join(' ').toLowerCase().includes(q))
+  );
   $('driverRows').innerHTML=rows.map(d=>`<tr>
     <td><strong>${escapeHtml(d['Driver Name']) || '—'}</strong></td>
     <td>${escapeHtml(d['Phone Number']) || '—'}</td>
     <td>${escapeHtml(d['Car Details']) || '—'}</td>
     <td>${escapeHtml(d['Has Ramp']) || 'Unknown'}</td>
-    <td>${escapeHtml(d['Ramp Details']) || '—'}</td>
-    <td>${escapeHtml(d['Airport Permit']) || '—'}</td>
-    <td>${escapeHtml(d['Car Airport Permit']) || '—'}</td>
     <td>${escapeHtml(d['Shift Start']) || '—'}</td>
     <td>${escapeHtml(d['Shift End']) || '—'}</td>
-    <td>${escapeHtml(d.Branch) || '—'}</td></tr>`).join('');
+    <td>${escapeHtml(d['Day Off']) || '—'}</td>
+    <td>${escapeHtml(d.Branch) || '—'}</td>
+  </tr>`).join('');
+  $('visibleDriverCount').textContent=rows.length;
   $('empty').classList.toggle('hidden', rows.length>0);
 }
 function update(data) {
@@ -39,7 +49,10 @@ function update(data) {
   $('driverCount').textContent=allDrivers.length;
   $('rampCount').textContent=allDrivers.filter(d=>d['Has Ramp']==='Yes').length;
   $('lastExtract').textContent=data.extractedAt ? new Date(data.extractedAt).toLocaleString() : 'Never';
-  renderBranchFilters([...new Set(allDrivers.map(d=>d.Branch).filter(Boolean))].sort());
+  const branches=[...new Set(allDrivers.map(d=>d.Branch).filter(Boolean))].sort();
+  if (selectedBranches) selectedBranches=selectedBranches.filter(branch=>branches.includes(branch));
+  if (selectedBranches && selectedBranches.length===branches.length) selectedBranches=null;
+  renderBranchFilters(branches);
   const warnings=data.warnings||[];
   $('warnings').textContent=warnings.join(' ');
   $('warnings').classList.toggle('hidden',!warnings.length);
@@ -79,7 +92,28 @@ $('logoutBtn').addEventListener('click',async()=>{
 });
 $('search').addEventListener('input',render);
 $('rampFilter').addEventListener('change',render);
-$('branchFilter').addEventListener('change',render);
+$('branchDropdownButton').addEventListener('click',()=>{
+  const menu=$('branchMenu'), opening=menu.classList.contains('hidden');
+  menu.classList.toggle('hidden',!opening);
+  $('branchDropdownButton').setAttribute('aria-expanded',String(opening));
+});
+$('branchMenu').addEventListener('change',e=>{
+  const branches=[...new Set(allDrivers.map(d=>d.Branch).filter(Boolean))].sort();
+  if(e.target.matches('[data-branch-all]')) {
+    selectedBranches=e.target.checked?null:[];
+  } else if(e.target.matches('[data-branch]')) {
+    const checked=[...$('branchMenu').querySelectorAll('[data-branch]:checked')].map(input=>input.dataset.branch);
+    selectedBranches=checked.length===branches.length?null:checked;
+  }
+  renderBranchFilters(branches);
+  render();
+});
+document.addEventListener('click',e=>{
+  if(!$('branchDropdown').contains(e.target)) {
+    $('branchMenu').classList.add('hidden');
+    $('branchDropdownButton').setAttribute('aria-expanded','false');
+  }
+});
 
 (async()=>{
   try {
