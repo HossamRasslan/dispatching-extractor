@@ -286,6 +286,12 @@ async function loadTripPortalOptions(index) {
     const portalCars=options.Cars||[];
     const portalDrivers=options.AllDrivers||[];
     const portalStatuses=options.TicketStatus||[];
+    const cancelReasons=options.CancellationReason||options.CancellationReasons||[];
+    const cancelSelect=$('cancellationReasonSelect');
+    if(cancelSelect && cancelReasons.length){
+      cancelSelect.innerHTML='<option value="">Select a reason</option>'+cancelReasons.map(value=>'<option value="'+escapeHtml(value)+'">'+escapeHtml(value)+'</option>').join('');
+      cancelSelect.disabled=false;cancelSelect.dataset.source='dispatching';cancelSelect.dataset.originalValue=cancelSelect.value;
+    }
     const carSelect=$('carsListSelect');
     if(carSelect && portalCars.length) {
       carSelect.innerHTML='<option value="">Select a car</option>'+portalCars.map(value=>'<option value="'+escapeHtml(value)+'">'+escapeHtml(value)+'</option>').join('');
