@@ -11,7 +11,13 @@
   <main id="loginView" class="login panel hidden">
     <div class="brand"><div class="mark">LC</div><div><div class="eyebrow">London Cab Egypt</div><h1>Driver Availability</h1></div></div>
     <h2 style="margin-top:26px">Sign in</h2><p>Sign in using your London Cab Dispatching account.</p>
-    <form id="loginForm"><input id="username" type="text" placeholder="Dispatching username (e.g. Hossam.Hassan)" autocomplete="username" required><input id="password" type="password" placeholder="Dispatching password" autocomplete="current-password" required><button class="primary" type="submit">Sign in to Dispatching</button></form>
+    <form id="loginForm">
+      <label for="username" style="display:block;margin:12px 0 6px;font-size:13px;font-weight:600">Dispatching Username</label>
+      <input id="username" name="username" type="text" placeholder="e.g. Hossam.Hassan" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      <label for="password" style="display:block;margin:12px 0 6px;font-size:13px;font-weight:600">Dispatching Password</label>
+      <input id="password" name="password" type="password" placeholder="Dispatching password" autocomplete="current-password" required>
+      <button class="primary" type="submit">Sign in to Dispatching</button>
+    </form>
     <div id="loginError" class="status"></div>
   </main>
   <main id="appView" class="shell hidden">
@@ -23,5 +29,5 @@
     </section>
     <div class="status">Source: dispatching.londoncabegypt.com · Data is stored in a persistent PostgreSQL database.</div>
   </main>
-<script src="/app.js" defer></script>
+<script src="/app.js?v=dispatching-username-2" defer></script>
 </body></html>
