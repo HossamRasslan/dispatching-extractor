@@ -43,6 +43,28 @@
     .trip-detail small{display:block;color:#7b8798;margin-bottom:5px}
     .trip-detail strong{display:block;color:#26364d;overflow-wrap:anywhere;font-size:13px}
     @media(max-width:560px){.trip-details-grid{grid-template-columns:1fr}}
+
+    /* Compact Live Trips grid: keep columns readable without allowing long values to stretch the page. */
+    #tripsPage .table-wrap{overflow:auto;max-height:68vh}
+    #tripsPage table{table-layout:fixed;width:max-content;min-width:100%;white-space:normal}
+    #tripsPage th,#tripsPage td{width:118px;min-width:92px;max-width:155px;padding:9px 10px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.35;vertical-align:top}
+    #tripsPage th{font-size:10px;letter-spacing:.025em}
+    #tripsPage td{font-size:12px}
+    #tripsPage th:last-child,#tripsPage td:last-child{width:76px;min-width:76px;max-width:76px}
+    #tripsPage td .trip-open{padding:7px 10px;font-size:11px}
+    .trip-editor{border:1px solid #e2e8f0;border-radius:11px;padding:15px;margin-bottom:18px;background:#fbfcfe}
+    .trip-editor-title{font-size:14px;font-weight:750;color:#24364f;margin:0 0 12px}
+    .trip-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 14px}
+    .trip-editor-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+    .trip-editor-field.full{grid-column:1/-1}
+    .trip-editor-field label{font-size:12px;font-weight:700;color:#4b5b72}
+    .trip-editor-field select{width:100%;min-width:0;border:1px solid #d8e0eb;border-radius:8px;padding:10px 11px;background:#fff;color:#34445a;font:inherit;font-size:13px}
+    .trip-editor-field select:disabled{background:#f1f4f8;color:#7d899a;cursor:not-allowed}
+    .trip-editor-help{font-size:11px;color:#8792a2;line-height:1.45}
+    .trip-editor-note{margin-top:12px;padding:10px 12px;border-radius:8px;background:#f1f5fa;color:#627188;font-size:11px;line-height:1.5}
+    .trip-details-heading{font-size:13px;font-weight:750;color:#34445c;margin:0 0 10px}
+    @media(max-width:560px){.trip-editor-grid{grid-template-columns:1fr}.trip-editor-field.full{grid-column:auto}}
+
 </style>
 </head>
 <body>
@@ -84,7 +106,19 @@
         <div class="table-wrap"><table><thead id="tripHead"></thead><tbody id="tripRows"></tbody></table><div id="tripsEmpty" class="empty"><strong>No trips loaded</strong>Use “Load Trips” to read the current Trips List from Dispatching.</div></div>
         <div id="tripDiagnostics" class="trips-diagnostics hidden"></div>
       </div>
-      <div id="tripDetailsModal" class="trip-modal hidden" role="dialog" aria-modal="true" aria-labelledby="tripDetailsTitle"><div class="trip-modal-card"><div class="trip-modal-header"><h3 id="tripDetailsTitle">Trip details</h3><button id="closeTripDetails" class="secondary" type="button">Close</button></div><div id="tripDetailsBody" class="trip-details-grid"></div></div></div>
+      <div id="tripDetailsModal" class="trip-modal hidden" role="dialog" aria-modal="true" aria-labelledby="tripDetailsTitle"><div class="trip-modal-card"><div class="trip-modal-header"><h3 id="tripDetailsTitle">Trip details</h3><button id="closeTripDetails" class="secondary" type="button">Close</button></div><section class="trip-editor" aria-label="Trip assignment and status">
+          <h4 class="trip-editor-title">Trip changes</h4>
+          <div class="trip-editor-grid">
+            <div class="trip-editor-field full"><label for="suggestedDriverSelect">Suggested Driver</label><select id="suggestedDriverSelect" disabled><option>Suggested driver will appear after matching is implemented</option></select><span class="trip-editor-help">Suggestions will be based on shift, branch, vehicle requirements and trip conflicts.</span></div>
+            <div class="trip-editor-field full"><label for="allDriversSelect">All Drivers</label><select id="allDriversSelect" disabled><option value="">Driver list is not connected to assignment yet</option></select></div>
+            <div class="trip-editor-field full"><label for="carsListSelect">Cars List (♿ ramp · ✈ valid airport permit)</label><select id="carsListSelect" disabled><option value="">Car list is not connected to assignment yet</option></select></div>
+            <div class="trip-editor-field"><label for="ticketStatusSelect">Ticket Status</label><select id="ticketStatusSelect" disabled><option value="">Status changes are not connected yet</option></select></div>
+            <div class="trip-editor-field"><label for="cancellationReasonSelect">Cancellation Reason</label><select id="cancellationReasonSelect" disabled><option value="">Cancellation reasons will load from Dispatching</option></select></div>
+          </div>
+          <div class="trip-editor-note">These controls are shown in the agreed layout. They remain disabled until the real Dispatching options and update actions are inspected and connected. No trip changes can be made from this screen yet.</div>
+        </section>
+        <h4 class="trip-details-heading">Trip details</h4>
+        <div id="tripDetailsBody" class="trip-details-grid"></div></div></div>
     </section>
     <div class="status">Source: dispatching.londoncabeg.com · Shared Dispatching sign-in, separate page data and controls.</div>
   </main>
