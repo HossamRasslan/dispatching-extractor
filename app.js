@@ -249,7 +249,7 @@ function populateTripFilters() {
 function openTripDetails(index) {
   const trip=allTrips[index]; if(!trip) return;
   $('tripDetailsTitle').textContent='Trip '+(fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i)||'details');
-  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl' && String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
+  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl' && String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
   const driverSelect=$('allDriversSelect');
   if(driverSelect){
     const drivers=[...new Map(allDrivers.filter(d=>d['Driver Name']).map(d=>[String(d['Driver Name']).trim(),d])).values()];
