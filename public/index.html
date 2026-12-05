@@ -53,7 +53,7 @@
     #tripsPage th:last-child,#tripsPage td:last-child{width:76px;min-width:76px;max-width:76px}
     #tripsPage td .trip-open{padding:7px 10px;font-size:11px}
     .trip-editor{border:1px solid #e2e8f0;border-radius:11px;padding:15px;margin-bottom:18px;background:#fbfcfe}
-    .trip-editor-title{font-size:14px;font-weight:750;color:#24364f;margin:0 0 12px}
+    .trip-count{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:26px;padding:0 9px;margin-left:8px;border-radius:9px;background:#e8f1fb;color:#174b7d;font-size:13px;font-weight:800;vertical-align:middle;border:1px solid #c9dbee}\n    .trips-title{display:flex;align-items:center;gap:2px;color:#17365d;font-weight:800}\n    #tripsPage .panel{border-top:4px solid #244f7c}\n    #tripsPage .trip-editor{background:linear-gradient(135deg,#f7faff,#f3f6fb);border-color:#cfdae8}\n    #tripsPage .trip-editor-title{color:#1e4b76}\n    #tripsPage .trip-details-heading{color:#27628b;border-bottom:1px solid #dce6f0;padding-bottom:8px}\n    #tripsPage .trips-filters{padding:14px;background:#f4f7fb;border:1px solid #e0e7f0;border-radius:10px}\n    #tripsPage th{background:#1f4268;color:#fff;border-right:1px solid #ffffff20}\n    #tripsPage .trip-modal-header{padding-bottom:12px;border-bottom:1px solid #e3eaf2}\n    .trip-editor-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}\n    .trip-editor-actions .status{margin:0}\n    .trip-editor-title{font-size:14px;font-weight:750;color:#24364f;margin:0 0 12px}
     .trip-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px 14px}
     .trip-editor-field{display:flex;flex-direction:column;gap:6px;min-width:0}
     .trip-editor-field.full{grid-column:1/-1}
@@ -93,7 +93,7 @@
     </section>
     <section id="tripsPage" class="workspace-page" role="tabpanel" aria-labelledby="tripsTab" hidden>
       <div class="panel">
-        <div class="trips-intro"><div><h2 class="trips-title">Live Trips</h2><p class="trips-description">Trips are read directly from Dispatching using your existing sign-in session. This workspace has independent filters and data.</p></div><button id="refreshTripsBtn" class="primary" type="button">↻ Load Trips</button></div>
+        <div class="trips-intro"><div><h2 class="trips-title">Live Trips <span id="visibleTripCount" class="trip-count">0</span></h2><p class="trips-description">Trips are read directly from Dispatching using your existing sign-in session. This workspace has independent filters and data.</p></div><button id="refreshTripsBtn" class="primary" type="button">↻ Load Trips</button></div>
         <div class="trips-filters">
           <input id="tripSearch" placeholder="Search trip, customer, driver…" aria-label="Search trips">
           <div class="branch-dropdown trip-filter-dropdown" id="tripProvinceDropdown"><button id="tripProvinceButton" class="branch-trigger" type="button" aria-expanded="false">All provinces <span aria-hidden="true">▾</span></button><div id="tripProvinceMenu" class="branch-menu hidden" role="group" aria-label="Filter provinces"></div></div>
@@ -115,7 +115,7 @@
             <div class="trip-editor-field"><label for="ticketStatusSelect">Ticket Status</label><select id="ticketStatusSelect" disabled><option value="">Status changes are not connected yet</option></select></div>
             <div class="trip-editor-field"><label for="cancellationReasonSelect">Cancellation Reason</label><select id="cancellationReasonSelect" disabled><option value="">Cancellation reasons will load from Dispatching</option></select></div>
           </div>
-          <div class="trip-editor-note">Read-only inspection: load the selected trip’s real Dispatching form controls and available options. This does not save or change the trip.</div><div class="trip-editor-actions"><button id="inspectTripBtn" class="secondary" type="button">Inspect Dispatching controls</button><span id="tripInspectStatus" class="status"></span></div><pre id="tripInspectOutput" class="trips-diagnostics hidden"></pre>
+          <div class="trip-editor-note">Changes are staged in this window only. Dispatching will not be updated until you press Save changes.</div><div class="trip-editor-actions"><button id="inspectTripBtn" class="secondary" type="button">Inspect Dispatching controls</button><button id="saveTripChangesBtn" class="primary" type="button" disabled>Save changes</button><span id="tripInspectStatus" class="status"></span></div><pre id="tripInspectOutput" class="trips-diagnostics hidden"></pre>
         </section>
         <h4 class="trip-details-heading">Trip details</h4>
         <div id="tripDetailsBody" class="trip-details-grid"></div></div></div>
