@@ -3,6 +3,7 @@ let allDrivers = [];
 let selectedBranches = null;
 let selectedRamps = null;
 let selectedTripProvinces = null;
+let tripProvinceOptions = [];
 let selectedTripStatuses = null;
 let currentUser = null;
 
@@ -236,8 +237,9 @@ function renderTripCheckboxFilter(kind, values) {
   const count=allSelected?values.length:(selectedValues||[]).length;
   button.innerHTML=`${allSelected?'All '+label:count===0?'None selected':count+' selected'} <span aria-hidden="true">▾</span>`;
 }
-function populateTripFilters() {
-  const provinces=[...new Set(allTrips.map(t=>fieldMatch(t,/province|governorate|المحافظة/i)).filter(Boolean))].sort();
+function populateTripFilters(portalProvinces = []) {
+  tripProvinceOptions=[...new Set([...(portalProvinces||[]),...allTrips.map(t=>fieldMatch(t,/province|governorate|المحافظة/i)).filter(Boolean)])].sort();
+  const provinces=tripProvinceOptions;
   const statuses=[...new Set(allTrips.map(t=>fieldMatch(t,/status|الحالة/i)).filter(Boolean))].sort();
   if(selectedTripProvinces) selectedTripProvinces=selectedTripProvinces.filter(v=>provinces.includes(v));
   if(selectedTripStatuses) selectedTripStatuses=selectedTripStatuses.filter(v=>statuses.includes(v));
@@ -278,7 +280,7 @@ async function loadTrips() {
     visibleTripHeaders=tripHeaders.filter(h=>allTrips.some(t=>String(t[h]??'').trim()!==''));
     tripDiagnostics=data.diagnostics||null;
     tripsLoadedAt=data.extractedAt||new Date().toISOString();
-    populateTripFilters(); renderTrips();
+    populateTripFilters(data.provinces||[]); renderTrips();
     const warnings=data.warnings||[];
     $('tripsWarnings').textContent=warnings.join(' ');
     $('tripsWarnings').classList.toggle('hidden',!warnings.length);
@@ -316,7 +318,7 @@ function toggleTripMenu(kind) {
 $('tripProvinceButton').addEventListener('click',()=>toggleTripMenu('province'));
 $('tripStatusButton').addEventListener('click',()=>toggleTripMenu('status'));
 $('tripProvinceMenu').addEventListener('change',e=>{
-  const values=[...new Set(allTrips.map(t=>fieldMatch(t,/province|governorate|المحافظة/i)).filter(Boolean))].sort();
+  const values=tripProvinceOptions;
   if(e.target.matches('[data-trip-all="province"]')) selectedTripProvinces=e.target.checked?null:[];
   else if(e.target.matches('[data-trip-value="province"]')) {
     selectedTripProvinces=[...$('tripProvinceMenu').querySelectorAll('[data-trip-value="province"]:checked')].map(x=>x.value);
