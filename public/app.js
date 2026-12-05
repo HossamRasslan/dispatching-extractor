@@ -313,8 +313,14 @@ async function loadTripPortalOptions(index) {
       statusSelect.dataset.source='dispatching';
       statusSelect.dataset.originalValue=statusSelect.value;
     }
+    const assignedDriver=fieldMatch(trip,/^assigned driver$/i).trim();
+    const assignedCar=fieldMatch(trip,/^assigned car$/i).trim();
+    const currentStatus=fieldMatch(trip,/^ticket status$|^status$/i).trim();
+    if(driverSelect && assignedDriver && [...driverSelect.options].some(o=>o.value===assignedDriver)){driverSelect.value=assignedDriver;driverSelect.dataset.originalValue=assignedDriver;}
+    if(statusSelect && currentStatus && [...statusSelect.options].some(o=>o.value===currentStatus)){statusSelect.value=currentStatus;statusSelect.dataset.originalValue=currentStatus;}
+    if(carSelect && assignedCar && [...carSelect.options].some(o=>o.value===assignedCar)){carSelect.value=assignedCar;carSelect.dataset.originalValue=assignedCar;}
     const saveButton=$('saveTripChangesBtn');
-    if(saveButton) { saveButton.disabled=false; saveButton.dataset.ticketId=String(ticketId); }
+    if(saveButton) { saveButton.disabled=true; saveButton.dataset.ticketId=String(ticketId); saveButton.textContent='Save changes'; }
     output.textContent=JSON.stringify({ticketId,detailsUrl:snapshot.url,carOptions:portalCars,driverOptions:portalDrivers.length,statusOptions:portalStatuses,cancellationReasons:cancelReasons},null,2);
     output.classList.remove('hidden');
     status.textContent='Dispatching options loaded. No changes were made.';
@@ -384,8 +390,9 @@ async function loadTrips() {
 
 $('saveTripChangesBtn')?.addEventListener('click',async()=>{
   const button=$('saveTripChangesBtn');
-  const payload={ticketId:button.dataset.ticketId,driver:$('allDriversSelect').value,car:$('carsListSelect').value,status:$('ticketStatusSelect').value,cancellationReason:$('cancellationReasonSelect').value};
-  if(!payload.ticketId)return;
+  const payload={ticketId:button.dataset.ticketId};
+  [['allDriversSelect','driver'],['carsListSelect','car'],['ticketStatusSelect','status'],['cancellationReasonSelect','cancellationReason']].forEach(([id,key])=>{const el=$(id);if(el&&!el.disabled&&el.value&&el.value!==el.dataset.originalValue)payload[key]=el.value;});
+  if(!payload.ticketId||Object.keys(payload).length===1)return;
   button.disabled=true;button.textContent='Saving…';$('tripInspectStatus').textContent='Applying changes to Dispatching and verifying…';
   try{
     const result=await api('/api/trips/save',{method:'POST',body:JSON.stringify(payload)});
