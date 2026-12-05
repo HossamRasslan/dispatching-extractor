@@ -249,7 +249,22 @@ function populateTripFilters() {
 function openTripDetails(index) {
   const trip=allTrips[index]; if(!trip) return;
   $('tripDetailsTitle').textContent='Trip '+(fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i)||'details');
-  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl' && String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
+  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl' && String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
+  const driverSelect=$('allDriversSelect');
+  if(driverSelect){
+    const drivers=[...new Map(allDrivers.filter(d=>d['Driver Name']).map(d=>[String(d['Driver Name']).trim(),d])).values()];
+    driverSelect.innerHTML='<option value="">Select a driver</option>'+drivers.map(d=>'<option>'+escapeHtml(d['Driver Name'])+'</option>').join('');
+  }
+  const carSelect=$('carsListSelect');
+  if(carSelect){
+    const cars=[...new Set(allDrivers.map(d=>String(d['Car Details']||'').trim()).filter(Boolean))].sort();
+    carSelect.innerHTML='<option value="">Select a car</option>'+cars.map(car=>'<option>'+escapeHtml(car)+'</option>').join('');
+  }
+  const statusSelect=$('ticketStatusSelect');
+  if(statusSelect){
+    const statuses=[...new Set(allTrips.map(t=>fieldMatch(t,/status|الحالة/i)).filter(Boolean))].sort();
+    statusSelect.innerHTML='<option value="">Select a status</option>'+statuses.map(status=>'<option>'+escapeHtml(status)+'</option>').join('');
+  }
   $('tripDetailsModal').classList.remove('hidden');
 }
 async function loadTrips() {
