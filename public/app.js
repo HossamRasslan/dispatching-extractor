@@ -226,7 +226,7 @@ async function loadTrips() {
   } catch(err) {
     $('tripsStatus').textContent='Could not load trips: '+err.message;
     if(/session has expired|sign in to Dispatching/i.test(err.message)){currentUser=null;showLogin();}
-  } finally {button.disabled=false;button.textContent='↻ Refresh Trips';}
+  } finally {button.disabled=false;button.textContent='↻ Load Trips';}
 }
 $('refreshTripsBtn').addEventListener('click',loadTrips);
 ['tripSearch','tripProvince','tripStatus','tripFrom','tripTo'].forEach(id=>$(id).addEventListener(id==='tripSearch'?'input':'change',renderTrips));
@@ -236,5 +236,4 @@ $('tripRows').addEventListener('click',e=>{
 });
 $('closeTripDetails').addEventListener('click',()=>$('tripDetailsModal').classList.add('hidden'));
 $('tripDetailsModal').addEventListener('click',e=>{if(e.target===$('tripDetailsModal'))$('tripDetailsModal').classList.add('hidden');});
-const originalSwitchWorkspace=switchWorkspace;
-switchWorkspace=function(tab){originalSwitchWorkspace(tab);if(tab==='trips'&&!tripsLoadedAt)loadTrips();};
+
