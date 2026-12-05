@@ -138,3 +138,15 @@ document.addEventListener('click',e=>{
     else showLogin();
   } catch { showLogin(); }
 })();
+
+
+function switchWorkspace(tab) {
+  const driversSelected = tab === 'drivers';
+  $('driversPage').hidden = !driversSelected;
+  $('tripsPage').hidden = driversSelected;
+  $('driversTab').setAttribute('aria-selected', String(driversSelected));
+  $('tripsTab').setAttribute('aria-selected', String(!driversSelected));
+  $('workspaceHeading').textContent = driversSelected ? 'Driver Availability' : 'Live Trips';
+}
+$('driversTab').addEventListener('click', () => switchWorkspace('drivers'));
+$('tripsTab').addEventListener('click', () => switchWorkspace('trips'));
