@@ -150,3 +150,91 @@ function switchWorkspace(tab) {
 }
 $('driversTab').addEventListener('click', () => switchWorkspace('drivers'));
 $('tripsTab').addEventListener('click', () => switchWorkspace('trips'));
+
+
+let allTrips = [];
+let tripHeaders = [];
+let tripDiagnostics = null;
+let tripsLoadedAt = null;
+const fieldMatch = (record, pattern) => {
+  const key = Object.keys(record || {}).find(name => pattern.test(name));
+  return key ? String(record[key] || '') : '';
+};
+function renderTrips() {
+  const q=$('tripSearch').value.trim().toLowerCase();
+  const province=$('tripProvince').value;
+  const status=$('tripStatus').value;
+  const from=$('tripFrom').value ? new Date($('tripFrom').value).getTime() : null;
+  const to=$('tripTo').value ? new Date($('tripTo').value).getTime() : null;
+  const rows=allTrips.filter(trip=>{
+    if(q && !Object.entries(trip).filter(([k])=>k!=='__detailsUrl').map(([,v])=>v).join(' ').toLowerCase().includes(q)) return false;
+    const p=fieldMatch(trip,/province|governorate|المحافظة/i);
+    const s=fieldMatch(trip,/status|الحالة/i);
+    const pickup=fieldMatch(trip,/pick.?up.*date|pickup.*time|موعد.*استلام|تاريخ.*الاستلام/i);
+    if(province && p!==province) return false;
+    if(status && s!==status) return false;
+    if(from || to) {
+      const stamp=Date.parse(pickup);
+      if(!Number.isFinite(stamp)) return false;
+      if(from && stamp<from) return false;
+      if(to && stamp>to) return false;
+    }
+    return true;
+  });
+  $('tripHead').innerHTML='<tr>'+tripHeaders.filter(h=>h!=='__detailsUrl').map(h=>'<th>'+escapeHtml(h)+'</th>').join('')+'<th>Details</th></tr>';
+  $('tripRows').innerHTML=rows.map(trip=>{
+    const originalIndex=allTrips.indexOf(trip);
+    return '<tr data-trip-index="'+originalIndex+'">'+tripHeaders.filter(h=>h!=='__detailsUrl').map(h=>'<td>'+escapeHtml(trip[h]||'—')+'</td>').join('')+'<td><button type="button" class="secondary trip-open" data-trip-index="'+originalIndex+'">View</button></td></tr>';
+  }).join('');
+  $('tripsEmpty').classList.toggle('hidden',rows.length>0);
+  $('tripsEmpty').innerHTML=allTrips.length?'<strong>No matching trips</strong>Adjust the filters to see more results.':'<strong>No trips loaded</strong>Use “Load Trips” to read the current Trips List from Dispatching.';
+  $('tripsStatus').textContent=tripsLoadedAt ? rows.length+' of '+allTrips.length+' trips · Read at '+new Date(tripsLoadedAt).toLocaleString() : 'Trips have not been loaded yet.';
+}
+function populateTripFilters() {
+  const provinces=[...new Set(allTrips.map(t=>fieldMatch(t,/province|governorate|المحافظة/i)).filter(Boolean))].sort();
+  const statuses=[...new Set(allTrips.map(t=>fieldMatch(t,/status|الحالة/i)).filter(Boolean))].sort();
+  const keepProvince=$('tripProvince').value, keepStatus=$('tripStatus').value;
+  $('tripProvince').innerHTML='<option value="">All provinces</option>'+provinces.map(v=>'<option>'+escapeHtml(v)+'</option>').join('');
+  $('tripStatus').innerHTML='<option value="">All statuses</option>'+statuses.map(v=>'<option>'+escapeHtml(v)+'</option>').join('');
+  $('tripProvince').value=provinces.includes(keepProvince)?keepProvince:'';
+  $('tripStatus').value=statuses.includes(keepStatus)?keepStatus:'';
+}
+function openTripDetails(index) {
+  const trip=allTrips[index]; if(!trip) return;
+  $('tripDetailsTitle').textContent='Trip details';
+  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k])=>k!=='__detailsUrl').map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key)+'</small><strong>'+escapeHtml(value||'—')+'</strong></div>').join('');
+  $('tripDetailsModal').classList.remove('hidden');
+}
+async function loadTrips() {
+  const button=$('refreshTripsBtn'); button.disabled=true; button.textContent='Loading…';
+  $('tripsStatus').textContent='Reading the Trips List from Dispatching…';
+  $('tripsWarnings').classList.add('hidden'); $('tripDiagnostics').classList.add('hidden');
+  try {
+    const data=await api('/api/trips/extract',{method:'POST',body:'{}'});
+    allTrips=data.trips||[];
+    tripHeaders=allTrips.length?Object.keys(allTrips[0]):(data.diagnostics?.grid?.headers||[]);
+    tripDiagnostics=data.diagnostics||null;
+    tripsLoadedAt=data.extractedAt||new Date().toISOString();
+    populateTripFilters(); renderTrips();
+    const warnings=data.warnings||[];
+    $('tripsWarnings').textContent=warnings.join(' ');
+    $('tripsWarnings').classList.toggle('hidden',!warnings.length);
+    if(!allTrips.length && tripDiagnostics) {
+      $('tripDiagnostics').textContent='Diagnostics: '+JSON.stringify(tripDiagnostics,null,2);
+      $('tripDiagnostics').classList.remove('hidden');
+    }
+  } catch(err) {
+    $('tripsStatus').textContent='Could not load trips: '+err.message;
+    if(/session has expired|sign in to Dispatching/i.test(err.message)){currentUser=null;showLogin();}
+  } finally {button.disabled=false;button.textContent='↻ Refresh Trips';}
+}
+$('refreshTripsBtn').addEventListener('click',loadTrips);
+['tripSearch','tripProvince','tripStatus','tripFrom','tripTo'].forEach(id=>$(id).addEventListener(id==='tripSearch'?'input':'change',renderTrips));
+$('tripRows').addEventListener('click',e=>{
+  const button=e.target.closest('[data-trip-index]');
+  if(button) openTripDetails(Number(button.dataset.tripIndex));
+});
+$('closeTripDetails').addEventListener('click',()=>$('tripDetailsModal').classList.add('hidden'));
+$('tripDetailsModal').addEventListener('click',e=>{if(e.target===$('tripDetailsModal'))$('tripDetailsModal').classList.add('hidden');});
+const originalSwitchWorkspace=switchWorkspace;
+switchWorkspace=function(tab){originalSwitchWorkspace(tab);if(tab==='trips'&&!tripsLoadedAt)loadTrips();};
