@@ -330,7 +330,8 @@ async function loadTripCarOptions(driverName,clearSelection=true) {
     const cars=snapshot.comboOptions?.Cars||[];
     const currentCar=controlValue(snapshot,'RadComboBox_Cars_Input');
     if(!cars.length)throw new Error('Dispatching did not return Cars List options for this driver.');
-    setSelectOptions(carSelect,cars,'Select a car',clearSelection?'':currentCar);
+    const keepExistingCar=!clearSelection&&normalizeText(driverName)===normalizeText(tripEditorOriginal?.driver);
+    setSelectOptions(carSelect,cars,'Select a car',keepExistingCar?currentCar:'');
     carSelect.disabled=false;
     $('tripInspectStatus').textContent=cars.length+' Cars List options loaded from Dispatching for '+driverName+'.';
   }catch(error){
@@ -372,8 +373,6 @@ async function loadTripEditor(index) {
     $('allDriversSelect').disabled=!ranked.length&&!currentDriver;
     setSelectOptions($('ticketStatusSelect'),snapshot.comboOptions?.TicketStatus||[],'Select Ticket Status',currentStatus);
     $('ticketStatusSelect').disabled=!(snapshot.comboOptions?.TicketStatus||[]).length;
-    setSelectOptions($('cancellationReasonSelect'),snapshot.comboOptions?.CancellationReason||[],'Not changing cancellation reason');
-    $('cancellationReasonSelect').disabled=!(snapshot.comboOptions?.CancellationReason||[]).length;
     $('driverSuggestionNote').textContent=candidates.length?
       candidates.length+' drivers cover the pickup shift. The first five are ranked by branch match, then name.':
       'No driver recommendation: check the pickup date/time and refresh Driver Availability.';
