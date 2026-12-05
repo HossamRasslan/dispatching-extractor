@@ -10,6 +10,7 @@ function readBody(req){return new Promise((resolve,reject)=>{let data='';req.on(
 
 module.exports=async function handler(req,res){
   const route=routeOf(req);
+  let activeUsername=null;
   try{
     if(req.method==='GET' && route==='session'){
       const session=getSession(req);
@@ -38,6 +39,7 @@ module.exports=async function handler(req,res){
     }
     const session=getSession(req);
     if(!session?.username)return json(res,401,{error:'Please sign in to Dispatching again.'});
+    activeUsername=session.username;
     if(req.method==='GET' && route==='drivers')return json(res,200,await readState());
     if(req.method==='GET' && route==='export.csv'){
       const state=await readState(),cell=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -59,6 +61,11 @@ module.exports=async function handler(req,res){
     return json(res,404,{error:'API route not found.'});
   }catch(error){
     console.error('Dispatching API error:',{name:error?.name,code:error?.code});
+    if(activeUsername && /sign.?in|session|login/i.test(error?.message||'')){
+      await deletePortalSession(activeUsername).catch(()=>{});
+      clearAuthCookie(res);
+      return json(res,401,{error:'Your Dispatching session has expired. Sign in again to continue.'});
+    }
     return json(res,500,{error:error?.message||'Unexpected server error.'});
   }
 };
