@@ -1,6 +1,9 @@
 const $ = id => document.getElementById(id);
 let allDrivers = [];
 let selectedBranches = null;
+let selectedRamps = null;
+let selectedTripProvinces = null;
+let selectedTripStatuses = null;
 let currentUser = null;
 
 async function api(url, options={}) {
@@ -38,10 +41,10 @@ function renderBranchFilters(branches) {
   $('branchDropdownButton').innerHTML=`${allSelected?'All branches':selectedCount===0?'No branches':selectedCount+' branch(es)'} <span aria-hidden="true">▾</span>`;
 }
 function render() {
-  const q=$('search').value.toLowerCase(), ramp=$('rampFilter').value;
+  const q=$('search').value.toLowerCase();
   const rows=allDrivers.filter(d =>
     (!selectedBranches || selectedBranches.includes(d.Branch)) &&
-    (!ramp || d['Has Ramp']===ramp) &&
+    (!selectedRamps || selectedRamps.includes(d['Has Ramp'])) &&
     (!q || Object.values(d).join(' ').toLowerCase().includes(q))
   );
   $('driverRows').innerHTML=rows.map(d=>`<tr>
@@ -69,11 +72,18 @@ function update(data) {
   if (selectedBranches) selectedBranches=selectedBranches.filter(branch=>branches.includes(branch));
   if (selectedBranches && selectedBranches.length===branches.length) selectedBranches=null;
   renderBranchFilters(branches);
+  renderRampFilters();
   const warnings=data.warnings||[];
   $('warnings').textContent=warnings.join(' ');
   $('warnings').classList.toggle('hidden',!warnings.length);
   render();
 }
+document.addEventListener('click',e=>{
+  [['rampDropdown','rampMenu','rampDropdownButton'],['tripProvinceDropdown','tripProvinceMenu','tripProvinceButton'],['tripStatusDropdown','tripStatusMenu','tripStatusButton']].forEach(([wrap,menu,button])=>{
+    if($(wrap) && !$(wrap).contains(e.target)) { $(menu).classList.add('hidden'); $(button).setAttribute('aria-expanded','false'); }
+  });
+});
+
 async function load() { update(await api('/api/drivers')); }
 
 $('loginForm').addEventListener('submit',async e=>{
@@ -107,7 +117,29 @@ $('logoutBtn').addEventListener('click',async()=>{
   finally { currentUser=null; showLogin(); }
 });
 $('search').addEventListener('input',render);
-$('rampFilter').addEventListener('change',render);
+function renderRampFilters() {
+  const values=['Yes','No','Unknown'];
+  const selected=!selectedRamps || selectedRamps.length===values.length;
+  $('rampMenu').innerHTML=`
+    <label class="branch-choice all"><input type="checkbox" data-ramp-all ${selected?'checked':''}> All ramp options</label>
+    ${values.map(v=>`<label class="branch-choice"><input type="checkbox" data-ramp="${v}" ${selected || selectedRamps.includes(v)?'checked':''}> ${v}</label>`).join('')}
+  `;
+  $('rampDropdownButton').innerHTML=`${selected?'Ramp: all':selectedRamps.length===0?'No ramp options':selectedRamps.length+' selected'} <span aria-hidden="true">▾</span>`;
+}
+$('rampDropdownButton').addEventListener('click',()=>{
+  const menu=$('rampMenu'), opening=menu.classList.contains('hidden');
+  menu.classList.toggle('hidden',!opening);
+  $('rampDropdownButton').setAttribute('aria-expanded',String(opening));
+});
+$('rampMenu').addEventListener('change',e=>{
+  const values=['Yes','No','Unknown'];
+  if(e.target.matches('[data-ramp-all]')) selectedRamps=e.target.checked?null:[];
+  else if(e.target.matches('[data-ramp]')) {
+    selectedRamps=[...$('rampMenu').querySelectorAll('[data-ramp]:checked')].map(x=>x.dataset.ramp);
+    if(selectedRamps.length===values.length) selectedRamps=null;
+  }
+  renderRampFilters(); render();
+});
 $('branchDropdownButton').addEventListener('click',()=>{
   const menu=$('branchMenu'), opening=menu.classList.contains('hidden');
   menu.classList.toggle('hidden',!opening);
@@ -154,6 +186,7 @@ $('tripsTab').addEventListener('click', () => switchWorkspace('trips'));
 
 let allTrips = [];
 let tripHeaders = [];
+let visibleTripHeaders = [];
 let tripDiagnostics = null;
 let tripsLoadedAt = null;
 const fieldMatch = (record, pattern) => {
@@ -162,8 +195,6 @@ const fieldMatch = (record, pattern) => {
 };
 function renderTrips() {
   const q=$('tripSearch').value.trim().toLowerCase();
-  const province=$('tripProvince').value;
-  const status=$('tripStatus').value;
   const from=$('tripFrom').value ? new Date($('tripFrom').value).getTime() : null;
   const to=$('tripTo').value ? new Date($('tripTo').value).getTime() : null;
   const rows=allTrips.filter(trip=>{
@@ -171,8 +202,8 @@ function renderTrips() {
     const p=fieldMatch(trip,/province|governorate|المحافظة/i);
     const s=fieldMatch(trip,/status|الحالة/i);
     const pickup=fieldMatch(trip,/pick.?up.*date|pickup.*time|موعد.*استلام|تاريخ.*الاستلام/i);
-    if(province && p!==province) return false;
-    if(status && s!==status) return false;
+    if(selectedTripProvinces && !selectedTripProvinces.includes(p)) return false;
+    if(selectedTripStatuses && !selectedTripStatuses.includes(s)) return false;
     if(from || to) {
       const stamp=Date.parse(pickup);
       if(!Number.isFinite(stamp)) return false;
@@ -181,28 +212,44 @@ function renderTrips() {
     }
     return true;
   });
-  $('tripHead').innerHTML='<tr>'+tripHeaders.filter(h=>h!=='__detailsUrl').map(h=>'<th>'+escapeHtml(h)+'</th>').join('')+'<th>Details</th></tr>';
+  $('tripHead').innerHTML='<tr>'+visibleTripHeaders.map(h=>'<th>'+escapeHtml(h.replace(/^Column (\\d+)$/,'Additional field $1'))+'</th>').join('')+'<th>Details</th></tr>';
   $('tripRows').innerHTML=rows.map(trip=>{
     const originalIndex=allTrips.indexOf(trip);
-    return '<tr data-trip-index="'+originalIndex+'">'+tripHeaders.filter(h=>h!=='__detailsUrl').map(h=>'<td>'+escapeHtml(trip[h]||'—')+'</td>').join('')+'<td><button type="button" class="secondary trip-open" data-trip-index="'+originalIndex+'">View</button></td></tr>';
+    return '<tr data-trip-index="'+originalIndex+'">'+visibleTripHeaders.map(h=>'<td>'+escapeHtml(trip[h]||'—')+'</td>').join('')+'<td><button type="button" class="secondary trip-open" data-trip-index="'+originalIndex+'">View</button></td></tr>';
   }).join('');
   $('tripsEmpty').classList.toggle('hidden',rows.length>0);
   $('tripsEmpty').innerHTML=allTrips.length?'<strong>No matching trips</strong>Adjust the filters to see more results.':'<strong>No trips loaded</strong>Use “Load Trips” to read the current Trips List from Dispatching.';
   $('tripsStatus').textContent=tripsLoadedAt ? rows.length+' of '+allTrips.length+' trips · Read at '+new Date(tripsLoadedAt).toLocaleString() : 'Trips have not been loaded yet.';
 }
+function renderTripCheckboxFilter(kind, values) {
+  const province=kind==='province';
+  const menu=$(province?'tripProvinceMenu':'tripStatusMenu');
+  const button=$(province?'tripProvinceButton':'tripStatusButton');
+  const selectedValues=province?selectedTripProvinces:selectedTripStatuses;
+  const allSelected=!selectedValues || selectedValues.length===values.length;
+  const label=province?'provinces':'statuses';
+  const key=province?'province':'status';
+  menu.innerHTML=`
+    <label class="branch-choice all"><input type="checkbox" data-trip-all="${key}" ${allSelected?'checked':''}> All ${label}</label>
+    ${values.map(v=>`<label class="branch-choice"><input type="checkbox" data-trip-value="${key}" value="${escapeHtml(v)}" ${allSelected || selectedValues.includes(v)?'checked':''}> ${escapeHtml(v)}</label>`).join('')}
+  `;
+  const count=allSelected?values.length:(selectedValues||[]).length;
+  button.innerHTML=`${allSelected?'All '+label:count===0?'None selected':count+' selected'} <span aria-hidden="true">▾</span>`;
+}
 function populateTripFilters() {
   const provinces=[...new Set(allTrips.map(t=>fieldMatch(t,/province|governorate|المحافظة/i)).filter(Boolean))].sort();
   const statuses=[...new Set(allTrips.map(t=>fieldMatch(t,/status|الحالة/i)).filter(Boolean))].sort();
-  const keepProvince=$('tripProvince').value, keepStatus=$('tripStatus').value;
-  $('tripProvince').innerHTML='<option value="">All provinces</option>'+provinces.map(v=>'<option>'+escapeHtml(v)+'</option>').join('');
-  $('tripStatus').innerHTML='<option value="">All statuses</option>'+statuses.map(v=>'<option>'+escapeHtml(v)+'</option>').join('');
-  $('tripProvince').value=provinces.includes(keepProvince)?keepProvince:'';
-  $('tripStatus').value=statuses.includes(keepStatus)?keepStatus:'';
+  if(selectedTripProvinces) selectedTripProvinces=selectedTripProvinces.filter(v=>provinces.includes(v));
+  if(selectedTripStatuses) selectedTripStatuses=selectedTripStatuses.filter(v=>statuses.includes(v));
+  if(selectedTripProvinces?.length===provinces.length) selectedTripProvinces=null;
+  if(selectedTripStatuses?.length===statuses.length) selectedTripStatuses=null;
+  renderTripCheckboxFilter('province',provinces);
+  renderTripCheckboxFilter('status',statuses);
 }
 function openTripDetails(index) {
   const trip=allTrips[index]; if(!trip) return;
-  $('tripDetailsTitle').textContent='Trip details';
-  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k])=>k!=='__detailsUrl').map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key)+'</small><strong>'+escapeHtml(value||'—')+'</strong></div>').join('');
+  $('tripDetailsTitle').textContent='Trip '+(fieldMatch(trip,/ticket.?id|ticket.?number|trip.?id/i)||'details');
+  $('tripDetailsBody').innerHTML=Object.entries(trip).filter(([k,v])=>k!=='__detailsUrl' && String(v||'').trim()).map(([key,value])=>'<div class="trip-detail"><small>'+escapeHtml(key.replace(/^Column (\\d+)$/,'Additional field $1'))+'</small><strong>'+escapeHtml(value)+'</strong></div>').join('');
   $('tripDetailsModal').classList.remove('hidden');
 }
 async function loadTrips() {
@@ -212,7 +259,8 @@ async function loadTrips() {
   try {
     const data=await api('/api/trips/extract',{method:'POST',body:'{}'});
     allTrips=data.trips||[];
-    tripHeaders=allTrips.length?Object.keys(allTrips[0]):(data.diagnostics?.grid?.headers||[]);
+    tripHeaders=allTrips.length?Object.keys(allTrips[0]).filter(h=>h!=='__detailsUrl'):(data.diagnostics?.grid?.headers||[]);
+    visibleTripHeaders=tripHeaders.filter(h=>allTrips.some(t=>String(t[h]??'').trim()!==''));
     tripDiagnostics=data.diagnostics||null;
     tripsLoadedAt=data.extractedAt||new Date().toISOString();
     populateTripFilters(); renderTrips();
@@ -229,11 +277,38 @@ async function loadTrips() {
   } finally {button.disabled=false;button.textContent='↻ Load Trips';}
 }
 $('refreshTripsBtn').addEventListener('click',loadTrips);
-['tripSearch','tripProvince','tripStatus','tripFrom','tripTo'].forEach(id=>$(id).addEventListener(id==='tripSearch'?'input':'change',renderTrips));
+['tripSearch','tripFrom','tripTo'].forEach(id=>$(id).addEventListener(id==='tripSearch'?'input':'change',renderTrips));
+function toggleTripMenu(kind) {
+  const province=kind==='province';
+  const menu=$(province?'tripProvinceMenu':'tripStatusMenu');
+  const button=$(province?'tripProvinceButton':'tripStatusButton');
+  const opening=menu.classList.contains('hidden');
+  menu.classList.toggle('hidden',!opening);
+  button.setAttribute('aria-expanded',String(opening));
+}
+$('tripProvinceButton').addEventListener('click',()=>toggleTripMenu('province'));
+$('tripStatusButton').addEventListener('click',()=>toggleTripMenu('status'));
+$('tripProvinceMenu').addEventListener('change',e=>{
+  const values=[...new Set(allTrips.map(t=>fieldMatch(t,/province|governorate|المحافظة/i)).filter(Boolean))].sort();
+  if(e.target.matches('[data-trip-all="province"]')) selectedTripProvinces=e.target.checked?null:[];
+  else if(e.target.matches('[data-trip-value="province"]')) {
+    selectedTripProvinces=[...$('tripProvinceMenu').querySelectorAll('[data-trip-value="province"]:checked')].map(x=>x.value);
+    if(selectedTripProvinces.length===values.length) selectedTripProvinces=null;
+  }
+  renderTripCheckboxFilter('province',values); renderTrips();
+});
+$('tripStatusMenu').addEventListener('change',e=>{
+  const values=[...new Set(allTrips.map(t=>fieldMatch(t,/status|الحالة/i)).filter(Boolean))].sort();
+  if(e.target.matches('[data-trip-all="status"]')) selectedTripStatuses=e.target.checked?null:[];
+  else if(e.target.matches('[data-trip-value="status"]')) {
+    selectedTripStatuses=[...$('tripStatusMenu').querySelectorAll('[data-trip-value="status"]:checked')].map(x=>x.value);
+    if(selectedTripStatuses.length===values.length) selectedTripStatuses=null;
+  }
+  renderTripCheckboxFilter('status',values); renderTrips();
+});
 $('tripRows').addEventListener('click',e=>{
   const button=e.target.closest('[data-trip-index]');
   if(button) openTripDetails(Number(button.dataset.tripIndex));
 });
 $('closeTripDetails').addEventListener('click',()=>$('tripDetailsModal').classList.add('hidden'));
 $('tripDetailsModal').addEventListener('click',e=>{if(e.target===$('tripDetailsModal'))$('tripDetailsModal').classList.add('hidden');});
-
