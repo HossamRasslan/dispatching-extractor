@@ -26,6 +26,12 @@
     .trips-filters>input,.trips-filters>select,.trips-filters label{min-width:150px;flex:1}
     .trips-filters label{display:flex;flex-direction:column;gap:5px;font-size:11px;color:#69788d}
     .trips-filters input,.trips-filters select{padding:10px;border:1px solid #dce3ed;border-radius:8px;background:#fff;color:#26364d;font:inherit}
+    .trip-filter-dropdown{flex:1;min-width:170px}
+    .trip-filter-dropdown .branch-trigger{min-width:170px}
+    .trips-filters>.branch-dropdown{align-self:end}
+    .trips-filters>input{flex:1;min-width:190px}
+    .trips-filters label{flex:1;min-width:180px}
+
     .trips-diagnostics{font-size:11px;color:#748097;white-space:pre-wrap;margin-top:12px}
     .trip-modal{position:fixed;inset:0;background:#101c2b88;z-index:50;display:grid;place-items:center;padding:20px}
     .trip-modal.hidden{display:none}
@@ -58,7 +64,7 @@
     <section id="driversPage" class="workspace-page" role="tabpanel" aria-labelledby="driversTab">
       <div class="actions driver-actions"><button id="extractBtn" class="primary" type="button">↻ Extract Available Drivers</button><button id="exportBtn" class="secondary" type="button">Export CSV</button></div>
     <section class="stats"><div class="panel"><div class="stat-label">Drivers extracted</div><div id="driverCount" class="stat-value">—</div></div><div class="panel"><div class="stat-label">With ramp</div><div id="rampCount" class="stat-value">—</div></div><div class="panel"><div class="stat-label">Last extraction</div><div id="lastExtract" class="stat-value" style="font-size:17px">Never</div></div></section>
-    <section class="panel"><div class="toolbar"><h2 class="toolbar-title">Available drivers <span id="visibleDriverCount" class="driver-count">0</span></h2><div class="filters"><input id="search" placeholder="Search name, phone, car…"><div class="branch-dropdown" id="branchDropdown"><button id="branchDropdownButton" class="branch-trigger" type="button" aria-expanded="false">All branches <span aria-hidden="true">▾</span></button><div id="branchMenu" class="branch-menu hidden" role="group" aria-label="Filter branches"></div></div><select id="rampFilter"><option value="">Ramp: all</option><option>Yes</option><option>No</option></select></div></div>
+    <section class="panel"><div class="toolbar"><h2 class="toolbar-title">Available drivers <span id="visibleDriverCount" class="driver-count">0</span></h2><div class="filters"><input id="search" placeholder="Search name, phone, car…"><div class="branch-dropdown" id="branchDropdown"><button id="branchDropdownButton" class="branch-trigger" type="button" aria-expanded="false">All branches <span aria-hidden="true">▾</span></button><div id="branchMenu" class="branch-menu hidden" role="group" aria-label="Filter branches"></div></div><div class="branch-dropdown" id="rampDropdown"><button id="rampDropdownButton" class="branch-trigger" type="button" aria-expanded="false">Ramp: all <span aria-hidden="true">▾</span></button><div id="rampMenu" class="branch-menu hidden" role="group" aria-label="Filter ramp availability"></div></div></div></div>
       <div class="table-wrap"><table><thead><tr><th>Driver Name</th><th>Phone Number</th><th>Car Details</th><th>Has Ramp</th><th>Ramp Details</th><th>Driver Airport Permit</th><th>Car Airport Permit</th><th>Shift Start</th><th>Shift End</th><th>Day Off</th><th>Branch</th></tr></thead><tbody id="driverRows"></tbody></table><div id="empty" class="empty"><strong>No driver data yet</strong>Use “Extract Available Drivers” to collect the latest records from the dispatching portal.</div></div>
       <div id="status" class="status">Ready.</div><div id="warnings" class="notice hidden"></div>
     </section>
@@ -68,8 +74,8 @@
         <div class="trips-intro"><div><h2 class="trips-title">Live Trips</h2><p class="trips-description">Trips are read directly from Dispatching using your existing sign-in session. This workspace has independent filters and data.</p></div><button id="refreshTripsBtn" class="primary" type="button">↻ Load Trips</button></div>
         <div class="trips-filters">
           <input id="tripSearch" placeholder="Search trip, customer, driver…" aria-label="Search trips">
-          <select id="tripProvince"><option value="">All provinces</option></select>
-          <select id="tripStatus"><option value="">All statuses</option></select>
+          <div class="branch-dropdown trip-filter-dropdown" id="tripProvinceDropdown"><button id="tripProvinceButton" class="branch-trigger" type="button" aria-expanded="false">All provinces <span aria-hidden="true">▾</span></button><div id="tripProvinceMenu" class="branch-menu hidden" role="group" aria-label="Filter provinces"></div></div>
+          <div class="branch-dropdown trip-filter-dropdown" id="tripStatusDropdown"><button id="tripStatusButton" class="branch-trigger" type="button" aria-expanded="false">All statuses <span aria-hidden="true">▾</span></button><div id="tripStatusMenu" class="branch-menu hidden" role="group" aria-label="Filter trip statuses"></div></div>
           <label>Pickup from <input id="tripFrom" type="datetime-local"></label>
           <label>Pickup to <input id="tripTo" type="datetime-local"></label>
         </div>
