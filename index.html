@@ -14,7 +14,11 @@
     .workspace-tab:focus-visible{outline:3px solid #8bb8e8;outline-offset:2px}
     .workspace-page[hidden]{display:none!important}
     .trips-intro{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;flex-wrap:wrap}
-    .trips-title{font-size:18px;margin:0 0 7px;color:#1d2c43}
+    .trips-title{font-size:18px;margin:0 0 7px;color:#1d2c43;display:flex;align-items:center;gap:9px}
+    .trip-count{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:25px;padding:0 8px;border-radius:20px;background:#e8f0fa;color:#214e7b;font-size:12px;font-weight:800;vertical-align:middle}
+    .trip-editor-title{border-left:4px solid #2b5f91;padding-left:10px}
+    .trip-editor-field select:focus,.trip-editor-field input:focus{outline:2px solid #8db5dc;outline-offset:1px}
+    .trip-editor-field input{width:100%;min-width:0;border:1px solid #d8e0eb;border-radius:8px;padding:10px 11px;font:inherit;font-size:13px}
     .trips-description{font-size:13px;line-height:1.6;color:#748097;margin:0;max-width:720px}
     .trips-status{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border-radius:20px;background:#eef4fb;color:#315b88;font-size:11px;font-weight:700}
     .trips-placeholder{margin-top:18px;padding:34px 20px;border:1px dashed #d5deea;border-radius:12px;text-align:center;background:#fafbfd}
@@ -93,7 +97,7 @@
     </section>
     <section id="tripsPage" class="workspace-page" role="tabpanel" aria-labelledby="tripsTab" hidden>
       <div class="panel">
-        <div class="trips-intro"><div><h2 class="trips-title">Live Trips</h2><p class="trips-description">Trips are read directly from Dispatching using your existing sign-in session. This workspace has independent filters and data.</p></div><button id="refreshTripsBtn" class="primary" type="button">↻ Load Trips</button></div>
+        <div class="trips-intro"><div><h2 class="trips-title">Live Trips <span id="visibleTripCount" class="trip-count">0</span></h2><p class="trips-description">Trips are read directly from Dispatching using your existing sign-in session. This workspace has independent filters and data.</p></div><button id="refreshTripsBtn" class="primary" type="button">↻ Load Trips</button></div>
         <div class="trips-filters">
           <input id="tripSearch" placeholder="Search trip, customer, driver…" aria-label="Search trips">
           <div class="branch-dropdown trip-filter-dropdown" id="tripProvinceDropdown"><button id="tripProvinceButton" class="branch-trigger" type="button" aria-expanded="false">All provinces <span aria-hidden="true">▾</span></button><div id="tripProvinceMenu" class="branch-menu hidden" role="group" aria-label="Filter provinces"></div></div>
@@ -109,18 +113,18 @@
       <div id="tripDetailsModal" class="trip-modal hidden" role="dialog" aria-modal="true" aria-labelledby="tripDetailsTitle"><div class="trip-modal-card"><div class="trip-modal-header"><h3 id="tripDetailsTitle">Trip details</h3><button id="closeTripDetails" class="secondary" type="button">Close</button></div><section class="trip-editor" aria-label="Trip assignment and status">
           <h4 class="trip-editor-title">Trip changes</h4>
           <div class="trip-editor-grid">
-            <div class="trip-editor-field full"><label for="suggestedDriverSelect">Suggested Driver</label><select id="suggestedDriverSelect" disabled><option>Suggested driver will appear after matching is implemented</option></select><span class="trip-editor-help">Suggestions will be based on shift, branch, vehicle requirements and trip conflicts.</span></div>
-            <div class="trip-editor-field full"><label for="allDriversSelect">All Drivers</label><select id="allDriversSelect" disabled><option value="">Driver list is not connected to assignment yet</option></select></div>
-            <div class="trip-editor-field full"><label for="carsListSelect">Cars List (♿ ramp · ✈ valid airport permit)</label><select id="carsListSelect" disabled><option value="">Car list is not connected to assignment yet</option></select></div>
-            <div class="trip-editor-field"><label for="ticketStatusSelect">Ticket Status</label><select id="ticketStatusSelect" disabled><option value="">Status changes are not connected yet</option></select></div>
-            <div class="trip-editor-field"><label for="cancellationReasonSelect">Cancellation Reason</label><select id="cancellationReasonSelect" disabled><option value="">Cancellation reasons will load from Dispatching</option></select></div>
+            <div class="trip-editor-field full"><label for="allDriversSelect">Available Driver · Top recommendations first</label><select id="allDriversSelect" disabled><option value="">Loading available drivers…</option></select><span id="driverSuggestionNote" class="trip-editor-help">Recommendations use the driver's shift and branch. They do not represent live GPS proximity.</span></div>
+            <div class="trip-editor-field full"><label for="carsListSelect">Cars List · from Dispatching</label><select id="carsListSelect" disabled><option value="">Select a driver first</option></select><span class="trip-editor-help">The vehicle options are loaded from the original Cars List after selecting a driver.</span></div>
+            <div class="trip-editor-field"><label for="ticketStatusSelect">Ticket Status · from Dispatching</label><select id="ticketStatusSelect" disabled><option value="">Loading Ticket Status…</option></select></div>
+            <div class="trip-editor-field"><label for="cancellationReasonSelect">Cancellation Reason (if needed)</label><select id="cancellationReasonSelect" disabled><option value="">Not changing cancellation reason</option></select></div>
+            <div id="driverChangeReasonField" class="trip-editor-field full hidden"><label for="driverChangeReason">Reason for changing driver</label><input id="driverChangeReason" type="text" maxlength="250" placeholder="Enter the reason required by Dispatching"></div>
           </div>
-          <div class="trip-editor-note">Read-only inspection: load the selected trip’s real Dispatching form controls and available options. This does not save or change the trip.</div><div class="trip-editor-actions"><button id="inspectTripBtn" class="secondary" type="button">Inspect Dispatching controls</button><span id="tripInspectStatus" class="status"></span></div><pre id="tripInspectOutput" class="trips-diagnostics hidden"></pre>
+          <div class="trip-editor-note">All selections remain staged in this app. Dispatching is updated only after you press Save changes. Before saving, the app checks that the trip has not changed in Dispatching.</div><div class="trip-editor-actions"><button id="inspectTripBtn" class="secondary" type="button">Reload Dispatching options</button><button id="saveTripChangesBtn" class="primary" type="button" disabled>Save changes</button><span id="tripInspectStatus" class="status"></span></div><pre id="tripInspectOutput" class="trips-diagnostics hidden"></pre>
         </section>
         <h4 class="trip-details-heading">Trip details</h4>
         <div id="tripDetailsBody" class="trip-details-grid"></div></div></div>
     </section>
     <div class="status">Source: dispatching.londoncabeg.com · Shared Dispatching sign-in, separate page data and controls.</div>
   </main>
-<script src="/app.js?v=live-trips-1" defer></script>
+<script src="/app.js?v=driver-suggestions-1" defer></script>
 </body></html>
